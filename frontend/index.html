@@ -1,0 +1,1500 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="วางแผนตารางงาน BA ส่วนตัว" />
+    <meta name="theme-color" content="#f5f5f2" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="BA Dayplan" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/icons/favicon.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <title>BA Dayplan · ตารางงานของคุณ</title>
+    <style>
+      :root {
+        --blue: #355ce5;
+        --ink: #202b43;
+        --muted: #7a8499;
+        --line: #e8ecf3;
+        --bg: #f6f8fc;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid #a7bbff;
+        outline-offset: 2px;
+      }
+      button {
+        border: 1px solid var(--line);
+        background: white;
+        border-radius: 9px;
+        padding: 9px 14px;
+        color: var(--ink);
+      }
+      button:hover {
+        background: #f0f4ff;
+      }
+      .primary {
+        background: var(--blue);
+        color: white;
+        border-color: var(--blue);
+      }
+      .primary:hover {
+        background: #284bc4;
+      }
+      aside {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: 228px;
+        padding: 32px 23px;
+        background: white;
+        border-right: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+      }
+      .brand {
+        font-size: 21px;
+        font-weight: 750;
+        letter-spacing: -0.7px;
+      }
+      .brand b {
+        display: inline-grid;
+        place-items: center;
+        background: var(--blue);
+        color: white;
+        border-radius: 10px;
+        width: 35px;
+        height: 35px;
+        margin-right: 8px;
+        font-size: 19px;
+      }
+      .eyebrow {
+        font-size: 10px;
+        letter-spacing: 2px;
+        color: var(--muted);
+        font-weight: 700;
+      }
+      aside .eyebrow {
+        margin: 45px 10px 13px;
+      }
+      .nav {
+        width: 100%;
+        text-align: left;
+        margin: 4px 0;
+        border: 0;
+        background: transparent;
+        padding: 13px;
+      }
+      .nav.active {
+        background: #edf1ff;
+        color: var(--blue);
+        font-weight: 650;
+      }
+      .aside-bottom {
+        margin-top: auto;
+        background: #f7f9fe;
+        padding: 16px;
+        border-radius: 12px;
+        font-size: 12px;
+        line-height: 1.8;
+        color: var(--muted);
+      }
+      main {
+        margin-left: 228px;
+        padding: 30px 38px;
+        max-width: 1800px;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 21px;
+        margin-bottom: 30px;
+      }
+      .top-label {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .avatar {
+        display: grid;
+        place-items: center;
+        background: #e8edff;
+        color: var(--blue);
+        border-radius: 50%;
+        width: 34px;
+        height: 34px;
+        font-weight: 700;
+      }
+      .heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+      }
+      h1 {
+        font-size: 29px;
+        letter-spacing: -0.8px;
+        margin: 7px 0;
+      }
+      p {
+        color: var(--muted);
+        line-height: 1.7;
+        margin: 8px 0;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin: 25px 0;
+      }
+      .stat {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        padding: 18px 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .stat strong {
+        font-size: 27px;
+        display: block;
+        margin-top: 5px;
+      }
+      .stat span {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .stat i {
+        font-style: normal;
+        font-size: 21px;
+        color: var(--blue);
+        background: #eef2ff;
+        border-radius: 12px;
+        padding: 12px;
+      }
+      .workspace {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      .toolbar {
+        padding: 20px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .period {
+        font-size: 17px;
+        font-weight: 650;
+        margin-right: auto;
+      }
+      .switch {
+        padding: 4px;
+        background: #f3f5f9;
+        border-radius: 9px;
+        display: flex;
+        gap: 3px;
+      }
+      .switch button {
+        background: transparent;
+        border: 0;
+        padding: 7px 14px;
+      }
+      .switch .selected {
+        background: white;
+        box-shadow: 0 1px 4px #182b5120;
+        color: var(--blue);
+      }
+      .filters {
+        padding: 0 20px 17px;
+        display: flex;
+        gap: 10px;
+      }
+      input,
+      select,
+      textarea {
+        border: 1px solid #dfe4ee;
+        border-radius: 8px;
+        padding: 10px;
+        background: white;
+        color: var(--ink);
+      }
+      #search {
+        min-width: 150px;
+        width: 240px;
+      }
+      select {
+        max-width: 220px;
+      }
+      .calendar-scroll {
+        overflow: auto;
+      }
+      .calendar {
+        min-width: 760px;
+        display: grid;
+        grid-template-columns: repeat(7, minmax(100px, 1fr));
+        border-top: 1px solid var(--line);
+      }
+      .day {
+        min-height: 370px;
+        border-right: 1px solid var(--line);
+        padding: 10px 8px;
+        position: relative;
+      }
+      .day:last-child {
+        border: 0;
+      }
+      .day.today {
+        background: #f8faff;
+      }
+      .dayhead {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 12px;
+        padding: 3px 0 17px;
+      }
+      .dayhead b {
+        font-size: 18px;
+        color: var(--ink);
+        font-weight: 500;
+        padding: 4px 7px;
+      }
+      .today .dayhead b {
+        background: var(--blue);
+        color: white;
+        border-radius: 8px;
+      }
+      .task {
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: 0;
+        border-left: 3px solid var(--task-color, #6681d9);
+        border-radius: 6px;
+        background: var(--task-bg, #eef2ff);
+        padding: 10px 9px;
+        margin: 0 0 9px;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      .task:hover {
+        filter: brightness(0.97);
+        background: var(--task-bg);
+      }
+      .task small {
+        display: block;
+        color: #68748a;
+        font-size: 10px;
+      }
+      .task strong {
+        display: block;
+        font-weight: 600;
+        margin: 4px 0;
+        overflow-wrap: anywhere;
+      }
+      .task .tag {
+        font-size: 10px;
+        opacity: 0.8;
+      }
+      .task.done {
+        opacity: 0.55;
+      }
+      .task.done strong {
+        text-decoration: line-through;
+      }
+      .addday {
+        width: 100%;
+        border: 1px dashed var(--line);
+        color: #8b96ab;
+        font-size: 12px;
+        padding: 7px;
+        background: transparent;
+      }
+      .legend {
+        padding: 16px 20px;
+        display: flex;
+        gap: 17px;
+        flex-wrap: wrap;
+        border-top: 1px solid var(--line);
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        margin-right: 5px;
+      }
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        margin-top: 18px;
+        font-size: 11px;
+        color: var(--muted);
+        line-height: 1.8;
+      }
+      .textbtn {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--blue);
+        font-size: 11px;
+      }
+      .list {
+        padding: 0 20px 20px;
+      }
+      .row {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        padding: 16px 0;
+        border-top: 1px solid var(--line);
+      }
+      .row input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--blue);
+      }
+      .row .info {
+        flex: 1;
+      }
+      .row strong {
+        font-size: 14px;
+      }
+      .row small {
+        display: block;
+        color: var(--muted);
+        margin-top: 5px;
+      }
+      .badge {
+        border-radius: 6px;
+        background: #fff4e1;
+        color: #93661e;
+        font-size: 11px;
+        padding: 5px 9px;
+      }
+      .empty {
+        text-align: center;
+        color: var(--muted);
+        padding: 55px 15px;
+      }
+      .sample {
+        border: 1px solid #dce5fb;
+        background: #f0f5ff;
+        color: #5f729d;
+        padding: 10px 15px;
+        border-radius: 9px;
+        margin-bottom: 18px;
+        font-size: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      dialog {
+        border: 0;
+        border-radius: 17px;
+        padding: 0;
+        max-width: 540px;
+        width: calc(100% - 30px);
+        box-shadow: 0 25px 100px #182b5133;
+      }
+      dialog::backdrop {
+        background: #16243b66;
+        backdrop-filter: blur(3px);
+      }
+      .modalhead {
+        padding: 23px 25px 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .modalhead h2 {
+        margin: 0;
+        font-size: 22px;
+      }
+      .close {
+        border: 0;
+        font-size: 23px;
+        padding: 2px 8px;
+      }
+      form {
+        padding: 20px 25px 25px;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        color: #64718a;
+        margin-bottom: 14px;
+      }
+      label input,
+      label select,
+      label textarea {
+        display: block;
+        width: 100%;
+        max-width: none;
+        margin-top: 6px;
+      }
+      textarea {
+        resize: vertical;
+        min-height: 75px;
+      }
+      .twocol {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      .actions {
+        display: flex;
+        gap: 9px;
+        justify-content: flex-end;
+        margin-top: 22px;
+      }
+      .danger {
+        color: #bc4054;
+        margin-right: auto;
+      }
+      #toast {
+        position: fixed;
+        bottom: 25px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #243653;
+        color: white;
+        border-radius: 10px;
+        padding: 12px 22px;
+        display: none;
+        z-index: 5;
+      }
+      .error {
+        color: #bf334a;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      .today-panel {
+        margin: 0 20px 20px;
+        padding: 12px 16px;
+        background: #f5f8ff;
+        border-radius: 9px;
+        color: #59709a;
+        font-size: 12px;
+      }
+      @media (min-width: 1400px) {
+        .day {
+          min-height: 440px;
+        }
+      }
+      @media (max-width: 1000px) {
+        aside {
+          width: 180px;
+          padding: 27px 14px;
+        }
+        main {
+          margin-left: 180px;
+          padding: 25px 20px;
+        }
+        .brand {
+          font-size: 17px;
+        }
+        .heading h1 {
+          font-size: 25px;
+        }
+      }
+      @media (max-width: 720px) {
+        aside {
+          position: static;
+          width: auto;
+          border-bottom: 1px solid var(--line);
+          padding: 15px 18px;
+          display: flex;
+          flex-direction: row;
+          align-items: center;
+          gap: 10px;
+        }
+        aside .eyebrow,
+        .aside-bottom {
+          display: none;
+        }
+        .brand {
+          white-space: nowrap;
+          font-size: 16px;
+        }
+        .brand b {
+          width: 28px;
+          height: 28px;
+          font-size: 16px;
+          margin-right: 3px;
+        }
+        .nav {
+          width: auto;
+          margin: 0;
+          padding: 9px;
+          font-size: 12px;
+        }
+        main {
+          margin: 0;
+          padding: 19px 15px;
+        }
+        .top {
+          display: none;
+        }
+        .heading {
+          align-items: flex-start;
+        }
+        .heading h1 {
+          font-size: 24px;
+        }
+        .heading p {
+          font-size: 12px;
+        }
+        .heading .primary {
+          white-space: nowrap;
+          margin-top: 15px;
+          padding: 10px;
+        }
+        .stats {
+          gap: 8px;
+          margin: 20px 0;
+        }
+        .stat {
+          padding: 12px;
+        }
+        .stat i {
+          display: none;
+        }
+        .stat strong {
+          font-size: 22px;
+        }
+        .stat span {
+          font-size: 10px;
+        }
+        .toolbar {
+          padding: 15px;
+          gap: 7px;
+        }
+        .period {
+          width: 100%;
+          font-size: 15px;
+        }
+        .filters {
+          padding: 0 15px 15px;
+          flex-wrap: wrap;
+        }
+        #search {
+          width: 100%;
+        }
+        #categoryFilter {
+          max-width: none;
+          flex: 1;
+        }
+        .footer {
+          display: block;
+        }
+        .sample {
+          font-size: 11px;
+        }
+        .row {
+          gap: 10px;
+        }
+        .row .badge {
+          display: none;
+        }
+        .legend {
+          gap: 12px;
+        }
+      }
+      .email-draft {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+        margin-top: 12px;
+      }
+      .email-draft label {
+        margin-bottom: 10px;
+      }
+      .draft-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .draft-top input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--blue);
+      }
+      .draft-top strong {
+        flex: 1;
+      }
+      .due-label {
+        color: #9b692d;
+        font-size: 10px;
+        display: block;
+        margin-top: 5px;
+      }
+      .email-source-text {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 200px;
+        overflow: auto;
+      }
+      #emailDialog {
+        max-height: 90vh;
+      }
+      #emailDialog textarea {
+        line-height: 1.8;
+      }
+      @media (max-width: 720px) {
+        .heading {
+          flex-wrap: wrap;
+        }
+        .heading > div:last-child {
+          justify-content: flex-start !important;
+        }
+        .heading .primary {
+          margin-top: 0;
+        }
+        #emailDialog .twocol {
+          grid-template-columns: 1fr;
+        }
+        .email-draft {
+          padding: 12px;
+        }
+      }
+    </style>
+    <link rel="stylesheet" href="/src/styles/projects.css" />
+    <link rel="stylesheet" href="/src/styles/assistant.css" />
+    <link rel="stylesheet" href="/src/styles/workspace.css" />
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <b
+          ><svg
+            class="ui-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="5" width="18" height="16" rx="2" />
+            <path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2" /></svg
+        ></b>
+        BA Dayplan
+      </div>
+      <div class="eyebrow">BUSINESS TECHNOLOGIES</div>
+      <button class="nav active" data-nav="week">
+        <svg
+          class="ui-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="5" width="18" height="16" rx="2" />
+          <path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2" /></svg
+        ><span>ตารางงาน</span></button
+      ><button class="nav" data-nav="today">
+        <svg
+          class="ui-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" /></svg
+        ><span>งานวันนี้</span></button
+      ><button class="nav" data-page="projects">
+        <svg
+          class="ui-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9H3Z" /></svg
+        ><span>โปรเจกต์</span></button
+      ><button class="nav" data-page="followups">
+        <svg
+          class="ui-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M8 4H5v16h14V4h-3M9 3h6v4H9ZM8 12h8M8 16h5" /></svg
+        ><span>รอคำตอบ / ตัดสินใจ</span></button
+      ><button class="nav" data-page="report">
+        <svg
+          class="ui-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M5 3h10l4 4v14H5ZM14 3v5h5M9 12h6M9 16h6" /></svg
+        ><span>อัปเดต CEO</span></button
+      ><button class="nav ai-open-button">
+        <svg
+          class="ui-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M4 4h16v12H9l-5 4ZM8 8h8M8 12h5" /></svg
+        ><span>ผู้ช่วยวิเคราะห์</span>
+      </button>
+      <div class="aside-bottom">
+        <strong style="color: #546885">พื้นที่ทำงานส่วนตัว</strong
+        ><br />บันทึกงานและติดตามโปรเจกต์<br />สำรองข้อมูลได้จากเมนูด้านล่าง
+      </div>
+    </aside>
+    <main>
+      <div class="top">
+        <span class="top-label"
+          >พื้นที่ทำงานส่วนตัว &nbsp; / &nbsp; ตารางงาน BA
+          <span class="focus-label">บนเครื่องนี้</span></span
+        >
+        <div style="display: flex; align-items: center; gap: 12px">
+          <button class="ai-open-button" type="button">ผู้ช่วยวิเคราะห์</button
+          ><button type="button" class="install-app">↓ ติดตั้งแอป</button
+          ><span class="avatar">BA</span>
+        </div>
+      </div>
+      <div id="schedulePage">
+        <div class="heading">
+          <div>
+            <div class="eyebrow">ตารางงาน</div>
+            <h1>แผนงานประจำสัปดาห์</h1>
+            <p>ดูงานที่ต้องทำ จัดเวลา และติดตามกำหนดส่ง</p>
+          </div>
+          <div
+            style="
+              display: flex;
+              gap: 8px;
+              flex-wrap: wrap;
+              justify-content: flex-end;
+            "
+          >
+            <button id="fromEmail">✉ สร้างจากอีเมล</button
+            ><button class="primary" id="newTask">＋ เพิ่มงาน</button>
+          </div>
+        </div>
+        <div
+          id="offlineNotice"
+          role="status"
+          hidden
+          style="
+            margin-top: 15px;
+            padding: 10px 14px;
+            background: #fff4df;
+            border-radius: 8px;
+            color: #866320;
+            font-size: 12px;
+          "
+        >
+          กำลังใช้งานออฟไลน์ · จัดตารางและบันทึกงานในอุปกรณ์นี้ได้
+        </div>
+        <section class="stats">
+          <div class="stat">
+            <div><span>งานในสัปดาห์นี้</span><strong id="total">0</strong></div>
+            <i
+              ><svg
+                class="ui-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="5" width="18" height="16" rx="2" />
+                <path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2" /></svg
+            ></i>
+          </div>
+          <div class="stat">
+            <div>
+              <span>เวลาที่วางแผนไว้</span
+              ><strong id="hours">0 <small>ชม.</small></strong>
+            </div>
+            <i
+              ><svg
+                class="ui-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" /></svg
+            ></i>
+          </div>
+          <div class="stat">
+            <div>
+              <span>ทำเสร็จแล้ว</span><strong id="completed">0/0</strong>
+            </div>
+            <i
+              ><svg
+                class="ui-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m5 12 4 4L19 6" /></svg
+            ></i>
+          </div>
+        </section>
+        <div class="sample" id="sampleBanner">
+          <span>ลองเริ่มจากตารางตัวอย่าง แล้วปรับให้เข้ากับงานของคุณ</span
+          ><button class="textbtn" id="clearSamples">ล้างงานตัวอย่าง</button>
+        </div>
+        <section class="workspace">
+          <div class="toolbar">
+            <div class="period" id="period"></div>
+            <button id="prev" aria-label="สัปดาห์ก่อน">‹</button
+            ><button id="next" aria-label="สัปดาห์ถัดไป">›</button
+            ><button id="goToday">วันนี้</button>
+            <div class="switch">
+              <button class="selected" id="weekView">สัปดาห์</button
+              ><button id="listView">รายการ</button>
+            </div>
+          </div>
+          <div class="filters">
+            <input
+              id="search"
+              aria-label="ค้นหางาน"
+              placeholder="ค้นหางานหรือโปรเจกต์"
+            /><select id="categoryFilter" aria-label="กรองประเภทงาน">
+              <option value="">ทุกประเภทงาน</option></select
+            ><select id="statusFilter" aria-label="กรองสถานะ">
+              <option value="">ทุกสถานะ</option>
+              <option value="todo">ยังไม่เสร็จ</option>
+              <option value="done">เสร็จแล้ว</option>
+            </select>
+          </div>
+          <div id="content"></div>
+          <div class="legend" id="legend"></div>
+        </section>
+      </div>
+      <section id="projectsPage" class="app-page" hidden>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">ภาพรวมโปรเจกต์</div>
+            <h1>โปรเจกต์</h1>
+            <p>ติดตามเป้าหมาย ความคืบหน้า และงานที่ต้องส่งมอบ</p>
+          </div>
+          <button class="primary" id="newProject">＋ เปิดโปรเจกต์</button>
+        </div>
+        <div class="portfolio-stats" id="projectStats"></div>
+        <div class="page-tools">
+          <input
+            id="projectSearch"
+            placeholder="ค้นหาโปรเจกต์หรือผู้เกี่ยวข้อง"
+            aria-label="ค้นหาโปรเจกต์"
+          /><select id="projectStatusFilter" aria-label="สถานะโปรเจกต์">
+            <option value="">ทุกสถานะ</option>
+            <option value="intake">รอทำโจทย์ให้ชัด</option>
+            <option value="active">กำลังดำเนินการ</option>
+            <option value="blocked">ติดขัด</option>
+            <option value="done">เสร็จแล้ว</option>
+            <option value="paused">พักไว้</option>
+          </select>
+        </div>
+        <div class="project-grid" id="projectCards"></div>
+      </section>
+      <section id="followupsPage" class="app-page" hidden>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">การติดตามงาน</div>
+            <h1>รอคำตอบ / ตัดสินใจ</h1>
+            <p>เห็นว่าเรื่องไหนรอใคร และควรติดตามเมื่อไร</p>
+          </div>
+          <button class="primary" id="newFollowup">＋ เพิ่มเรื่องติดตาม</button>
+        </div>
+        <div class="page-tools">
+          <select
+            id="followupProjectFilter"
+            aria-label="กรองตามโปรเจกต์"
+          ></select
+          ><select id="followupStateFilter" aria-label="กรองเรื่องติดตาม">
+            <option value="open">เรื่องที่ยังเปิดอยู่</option>
+            <option value="resolved">ปิดเรื่องแล้ว</option>
+            <option value="all">ทั้งหมด</option>
+          </select>
+        </div>
+        <div id="followupCards"></div>
+      </section>
+      <section id="reportPage" class="app-page" hidden>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">รายงานความคืบหน้า</div>
+            <h1>สรุปอัปเดต CEO</h1>
+            <p>สร้างร่างจากข้อมูลที่บันทึก แล้วตรวจแก้ก่อนนำไปใช้</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="report-controls">
+            <label>ตั้งแต่วันที่<input type="date" id="reportStart" /></label
+            ><label>ถึงวันที่<input type="date" id="reportEnd" /></label
+            ><label>โปรเจกต์<select id="reportProject"></select></label
+            ><button class="primary" id="generateReport">สร้างร่างสรุป</button>
+          </div>
+          <p class="help">
+            ดึงงานที่เสร็จ งานในตารางสัปดาห์ถัดไป เรื่องที่ยังรอ
+            และผลลัพธ์ที่คุณกรอก ไม่มีการส่งข้อความอัตโนมัติ
+          </p>
+          <label
+            >ร่างสรุปที่แก้ไขได้<textarea
+              id="reportText"
+              placeholder="เลือกช่วงเวลา แล้วกดสร้างร่างสรุป"
+              style="min-height: 420px"
+            ></textarea>
+          </label>
+          <div class="actions">
+            <button id="downloadReport">ดาวน์โหลด .txt</button
+            ><button id="copyReport" class="primary">คัดลอกข้อความ</button>
+          </div>
+          <p class="help">
+            ข้อความที่แก้ในช่องนี้ยังไม่บันทึกอัตโนมัติ
+            กรุณาคัดลอกหรือดาวน์โหลดเก็บไว้
+          </p>
+        </div>
+      </section>
+      <details class="local-help">
+        <summary>เวอร์ชันบนเครื่อง · วิธีนำข้อมูลงานเดิมมาใช้</summary>
+        <p>
+          เปิดเว็บ BA Dayplan เดิม → ส่งออกข้อมูล →
+          กลับมาหน้านี้แล้วกดนำเข้าข้อมูล ข้อมูลผูกกับเบราว์เซอร์และที่อยู่
+          127.0.0.1:4777 นี้ บทสนทนา AI เดิมใน ChatGPT ไม่ถูกนำเข้ามาอัตโนมัติ
+        </p>
+      </details>
+      <div class="footer">
+        <span
+          ><button type="button" class="textbtn install-app">
+            ↓ ติดตั้งเป็นแอป
+          </button>
+          &nbsp; · &nbsp; บันทึกอัตโนมัติในเบราว์เซอร์นี้ ·
+          ยังไม่ซิงก์ข้ามอุปกรณ์</span
+        ><span
+          ><button class="textbtn" id="export">ส่งออกข้อมูล</button> &nbsp; ·
+          &nbsp; <button class="textbtn" id="import">นำเข้าข้อมูล</button></span
+        >
+      </div>
+    </main>
+    <dialog id="editor">
+      <div class="modalhead">
+        <h2 id="modalTitle">เพิ่มงานใหม่</h2>
+        <button class="close" id="close" aria-label="ปิด">×</button>
+      </div>
+      <form id="taskForm">
+        <label
+          >ชื่องาน *<input
+            name="title"
+            maxlength="150"
+            placeholder="เช่น สัมภาษณ์ผู้ใช้งานระบบ"
+            required /></label
+        ><label
+          >โปรเจกต์ (เลือกชื่อเดิม หรือพิมพ์ชื่อเพื่อสร้างใหม่)<input
+            name="project"
+            list="projectOptions"
+            maxlength="100"
+            placeholder="เช่น ระบบจัดการคำสั่งซื้อ"
+        /></label>
+        <div class="twocol">
+          <label>วันที่ *<input name="date" type="date" required /></label
+          ><label>ประเภทงาน<select name="category"></select></label>
+        </div>
+        <div class="twocol">
+          <label>เวลาเริ่ม *<input name="start" type="time" required /></label
+          ><label>เวลาสิ้นสุด *<input name="end" type="time" required /></label>
+        </div>
+        <div class="twocol">
+          <label
+            >ความสำคัญ<select name="priority">
+              <option value="normal">ปกติ</option>
+              <option value="high">สูง</option>
+              <option value="low">ต่ำ</option>
+            </select></label
+          ><label
+            >สถานะ<select name="status">
+              <option value="todo">ยังไม่เริ่ม</option>
+              <option value="progress">กำลังทำ</option>
+              <option value="done">เสร็จแล้ว</option>
+            </select></label
+          >
+        </div>
+        <label
+          >วันครบกำหนดส่ง
+          <span style="color: #97a0b2">(แยกจากวันที่ลงมือทำ)</span
+          ><input name="dueDate" type="date"
+        /></label>
+        <details
+          id="emailOrigin"
+          hidden
+          style="
+            background: #f5f7fc;
+            padding: 12px;
+            border-radius: 9px;
+            margin-bottom: 15px;
+          "
+        >
+          <summary>✉ อีเมลต้นทาง</summary>
+          <div
+            id="emailOriginContent"
+            style="font-size: 12px; line-height: 1.8"
+          ></div>
+        </details>
+        <label
+          >บันทึกเพิ่มเติม<textarea
+            name="notes"
+            maxlength="3000"
+            placeholder="สิ่งที่ต้องเตรียม หรือผลลัพธ์ที่ต้องการ"
+          ></textarea>
+        </label>
+        <div id="formMessage" class="error" role="status"></div>
+        <div class="actions">
+          <button type="button" class="danger" id="delete">ลบงาน</button
+          ><button type="button" id="cancel">ยกเลิก</button
+          ><button class="primary" type="submit">บันทึกงาน</button>
+        </div>
+      </form>
+    </dialog>
+    <input type="file" id="file" accept="application/json,.json" hidden />
+    <div id="toast" role="status"></div>
+    <dialog id="installGuide">
+      <div class="modalhead">
+        <h2>ติดตั้ง BA Dayplan</h2>
+        <button
+          type="button"
+          class="close"
+          id="closeInstallGuide"
+          aria-label="ปิด"
+        >
+          ×
+        </button>
+      </div>
+      <div style="padding: 15px 25px 25px; line-height: 1.9">
+        <p id="installInstructions"></p>
+        <p style="font-size: 12px">
+          ติดตั้งจากเบราว์เซอร์ที่ใช้จัดตารางนี้ เพื่อใช้ข้อมูลเดิมต่อได้
+          ข้อมูลยังบันทึกในอุปกรณ์นี้และไม่ซิงก์ข้ามเครื่อง
+        </p>
+        <button class="primary" id="confirmInstall" hidden>ติดตั้งแอป</button>
+      </div>
+    </dialog>
+    <dialog id="emailDialog" style="max-width: 820px">
+      <div class="modalhead">
+        <h2>✉ สร้างงานจากอีเมล</h2>
+        <button type="button" class="close" id="closeEmail" aria-label="ปิด">
+          ×
+        </button>
+      </div>
+      <div style="padding: 10px 25px 25px">
+        <p style="font-size: 12px">
+          วางข้อความ → แยกเป็นร่างงาน → ตรวจและเลือกเวลาทำ → บันทึกลงตาราง
+        </p>
+        <p style="font-size: 11px">
+          แยกเบื้องต้นจากหัวข้อและรายการข้อความ ไม่ใช่ AI ·
+          ข้อความอยู่ในเบราว์เซอร์นี้ ไม่เชื่อมกล่องอีเมล
+        </p>
+        <form id="emailInputForm" style="padding: 10px 0">
+          <div class="twocol">
+            <label
+              >หัวข้ออีเมล<input
+                id="emailSubject"
+                maxlength="250"
+                placeholder="เช่น Review Requirement ระบบสั่งซื้อ" /></label
+            ><label
+              >ผู้ส่ง<input
+                id="emailSender"
+                maxlength="250"
+                placeholder="ชื่อหรืออีเมลผู้ส่ง"
+            /></label>
+          </div>
+          <div class="twocol">
+            <label
+              >โปรเจกต์ (เลือกชื่อเดิม หรือพิมพ์ชื่อใหม่)<input
+                id="emailProject"
+                list="projectOptions"
+                maxlength="100"
+                placeholder="ระบุโปรเจกต์ของงานเหล่านี้" /></label
+            ><label
+              >ลิงก์อีเมลต้นทาง (ไม่บังคับ)<input
+                id="emailUrl"
+                type="url"
+                maxlength="2000"
+                placeholder="https://…"
+            /></label>
+          </div>
+          <label
+            >ข้อความอีเมล *<textarea
+              id="emailBody"
+              required
+              maxlength="20000"
+              style="min-height: 150px"
+              placeholder="วางข้อความอีเมลที่นี่ เช่น&#10;รบกวนดำเนินการดังนี้&#10;1. ตรวจ Requirement&#10;2. นัดประชุมกับทีม Developer&#10;3. เตรียม UAT"
+            ></textarea>
+          </label>
+          <div style="display: flex; justify-content: space-between; gap: 10px">
+            <button type="button" id="emailExample">ลองข้อความตัวอย่าง</button
+            ><button class="primary">แยกเป็นร่างงาน</button>
+          </div>
+        </form>
+        <div id="draftArea" hidden>
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              margin: 18px 0;
+            "
+          >
+            <strong id="draftCount"></strong
+            ><button id="addEmailDraft">＋ เพิ่มร่างเอง</button>
+          </div>
+          <p style="font-size: 12px">
+            ตรวจชื่องานและประเภท แล้วเลือกวันที่และเวลาที่จะทำสำหรับแต่ละงาน
+            วันครบกำหนดเว้นว่างได้หากยังไม่ทราบ
+          </p>
+          <div id="drafts"></div>
+          <p id="emailMessage" role="status" class="error"></p>
+          <div class="actions">
+            <button id="saveEmailDrafts" class="primary">
+              บันทึกงานที่เลือก
+            </button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    <datalist id="projectOptions"></datalist>
+    <dialog id="projectDialog" class="wide-dialog">
+      <div class="modalhead">
+        <h2 id="projectDialogTitle">เปิดโปรเจกต์</h2>
+        <button class="close" data-close="projectDialog" aria-label="ปิด">
+          ×
+        </button>
+      </div>
+      <form id="projectForm">
+        <label
+          >ชื่อโปรเจกต์ *<input
+            name="name"
+            required
+            maxlength="100"
+            placeholder="เช่น ลดเวลาการอนุมัติจัดซื้อ" /></label
+        ><label
+          >โจทย์ต้นฉบับ / ปัญหาที่ต้องแก้<textarea
+            name="brief"
+            maxlength="5000"
+            placeholder="CEO มอบหมายอะไร และปัญหาปัจจุบันคืออะไร"
+          ></textarea></label
+        ><label
+          >เป้าหมาย / ขอบเขต<textarea
+            name="goal"
+            maxlength="3000"
+            placeholder="ผลลัพธ์ที่ต้องการ และสิ่งที่จะทำในโปรเจกต์นี้"
+          ></textarea>
+        </label>
+        <div class="twocol">
+          <label
+            >ผู้มอบหมาย / Sponsor<input
+              name="sponsor"
+              maxlength="200"
+              placeholder="เช่น CEO" /></label
+          ><label
+            >ผู้รับผิดชอบหลัก<input
+              name="owner"
+              maxlength="200"
+              placeholder="ชื่อผู้ดูแลโปรเจกต์"
+          /></label>
+        </div>
+        <div class="twocol">
+          <label
+            >สถานะ<select name="status">
+              <option value="intake">รอทำโจทย์ให้ชัด</option>
+              <option value="active">กำลังดำเนินการ</option>
+              <option value="blocked">ติดขัด</option>
+              <option value="done">เสร็จแล้ว</option>
+              <option value="paused">พักไว้</option>
+            </select></label
+          ><label
+            >ความสำคัญ<select name="priority">
+              <option value="normal">ปกติ</option>
+              <option value="high">สูง</option>
+              <option value="low">ต่ำ</option>
+            </select></label
+          >
+        </div>
+        <div class="twocol">
+          <label
+            >Milestone ถัดไป<input
+              name="milestone"
+              maxlength="300"
+              placeholder="เช่น ยืนยันกระบวนการใหม่" /></label
+          ><label
+            >วันที่ Milestone<input name="milestoneDate" type="date"
+          /></label>
+        </div>
+        <div class="form-section">ผลลัพธ์ทางธุรกิจ</div>
+        <label
+          >ตัวชี้วัดและหน่วย<input
+            name="measure"
+            maxlength="300"
+            placeholder="เช่น ระยะเวลาอนุมัติ (วัน)"
+        /></label>
+        <div class="threecol">
+          <label
+            >ค่าปัจจุบันก่อนปรับ<input
+              name="baseline"
+              maxlength="200"
+              placeholder="เช่น 5 วัน" /></label
+          ><label
+            >เป้าหมาย<input
+              name="target"
+              maxlength="200"
+              placeholder="เช่น 2 วัน" /></label
+          ><label
+            >ผลจริงล่าสุด<input
+              name="actual"
+              maxlength="200"
+              placeholder="ยังไม่วัดผล"
+          /></label>
+        </div>
+        <label
+          >แหล่งข้อมูล / วิธีวัด<input
+            name="evidence"
+            maxlength="1000"
+            placeholder="เช่น ค่าเฉลี่ยจากคำขอจัดซื้อเดือนตุลาคม" /></label
+        ><label
+          >ข้อสรุป / เรื่องที่ต้องถาม / บันทึก<textarea
+            name="notes"
+            maxlength="5000"
+          ></textarea>
+        </label>
+        <p class="error" id="projectMessage" role="status"></p>
+        <div class="actions">
+          <button type="button" class="danger" id="deleteProject">
+            ลบโปรเจกต์</button
+          ><button type="button" data-close="projectDialog">ยกเลิก</button
+          ><button class="primary">บันทึกโปรเจกต์</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="followupDialog" class="wide-dialog">
+      <div class="modalhead">
+        <h2 id="followupDialogTitle">เพิ่มเรื่องติดตาม</h2>
+        <button class="close" data-close="followupDialog" aria-label="ปิด">
+          ×
+        </button>
+      </div>
+      <form id="followupForm">
+        <label>โปรเจกต์ *<select name="projectId" required></select></label
+        ><label
+          >เรื่องที่ต้องติดตาม / ขอให้ตัดสินใจ *<textarea
+            name="question"
+            required
+            maxlength="3000"
+            placeholder="เช่น รอยืนยันวงเงินที่หัวหน้าแผนกอนุมัติได้"
+          ></textarea>
+        </label>
+        <div class="twocol">
+          <label
+            >ประเภท<select name="type">
+              <option value="waiting">รอข้อมูล / คำตอบ</option>
+              <option value="decision">รอการตัดสินใจ</option>
+              <option value="issue">ปัญหา / ความเสี่ยง</option>
+            </select></label
+          ><label
+            >ผู้ที่ต้องติดต่อ / ผู้ตัดสินใจ<input
+              name="owner"
+              maxlength="200"
+              placeholder="เช่น ฝ่ายการเงิน / CEO"
+          /></label>
+        </div>
+        <div class="twocol">
+          <label>วันที่ควรติดตาม<input name="dueDate" type="date" /></label
+          ><label
+            >สถานะ<select name="status">
+              <option value="open">ยังเปิดอยู่</option>
+              <option value="resolved">ปิดเรื่องแล้ว</option>
+            </select></label
+          >
+        </div>
+        <label
+          >คำตอบ / ข้อสรุป / เหตุผลการตัดสินใจ<textarea
+            name="resolution"
+            maxlength="5000"
+            placeholder="บันทึกข้อสรุปและผู้ยืนยันก่อนปิดเรื่อง"
+          ></textarea>
+        </label>
+        <p class="error" id="followupMessage" role="status"></p>
+        <div class="actions">
+          <button type="button" class="danger" id="deleteFollowup">
+            ลบเรื่อง</button
+          ><button type="button" data-close="followupDialog">ยกเลิก</button
+          ><button class="primary">บันทึก</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="projectDetailDialog" class="wide-dialog">
+      <div class="modalhead">
+        <h2 id="projectDetailTitle"></h2>
+        <button class="close" data-close="projectDetailDialog" aria-label="ปิด">
+          ×
+        </button>
+      </div>
+      <div id="projectDetailContent" style="padding: 20px 25px 25px"></div>
+    </dialog>
+    <button id="aiBackdrop" hidden aria-label="ปิดผู้ช่วย AI"></button>
+    <section id="aiPanel" role="region" aria-label="ผู้ช่วย AI" hidden>
+      <div class="ai-header">
+        <div>
+          <span class="ai-kicker">วิเคราะห์งาน</span>
+          <h2>ผู้ช่วยวิเคราะห์</h2>
+        </div>
+        <button id="closeAI" class="close" aria-label="ปิดผู้ช่วย AI">×</button>
+      </div>
+      <div class="ai-status-row">
+        <span id="aiStatus" role="status">กำลังตรวจการเชื่อมต่อ…</span
+        ><button id="refreshAI" class="textbtn">ตรวจอีกครั้ง</button>
+      </div>
+      <div class="local-auth">
+        <p>ใช้สิทธิ์ ChatGPT plan ตามขีดจำกัดบัญชี ไม่ใช้เครดิต API</p>
+        <div class="local-auth-actions">
+          <button id="loginAI" class="primary">Continue with ChatGPT</button
+          ><button id="logoutAI" hidden>ออกจากระบบ</button
+          ><a
+            href="https://chatgpt.com/settings/usage"
+            target="_blank"
+            rel="noopener noreferrer"
+            >ดูการใช้งาน ↗</a
+          >
+        </div>
+        <label
+          >โมเดลในบัญชี<select id="aiModel" aria-label="เลือกโมเดล">
+            <option value="">เชื่อมต่อ ChatGPT ก่อน</option>
+          </select></label
+        >
+      </div>
+      <div class="ai-context">
+        <label
+          >ข้อมูลที่ใช้ประกอบคำตอบ<select id="aiContextSelect">
+            <option value="none">เฉพาะข้อความที่พิมพ์</option>
+            <option value="all">ทุกโปรเจกต์ในพื้นที่ทำงาน</option>
+          </select></label
+        >
+        <p id="aiContextCount"></p>
+        <details>
+          <summary>ดูข้อมูลที่จะส่งให้ AI</summary>
+          <pre id="aiContextPreview"></pre>
+        </details>
+      </div>
+      <div id="aiConversation" aria-live="polite" aria-relevant="additions">
+        <div class="ai-welcome">
+          <h3>ต้องการวิเคราะห์เรื่องใด?</h3>
+          <p>เลือกข้อมูลประกอบ แล้วพิมพ์คำถาม หรือเริ่มจากหัวข้อด้านล่าง</p>
+          <div class="ai-prompts">
+            <button
+              data-ai-prompt="ช่วยวิเคราะห์โจทย์โปรเจกต์ที่เลือก ว่ายังขาดข้อมูลอะไรและควรถามใครบ้าง"
+            >
+              ทำโจทย์ให้ชัด</button
+            ><button
+              data-ai-prompt="ช่วยเสนองานย่อยสำหรับโปรเจกต์ที่เลือก พร้อมร่างงานให้ฉันตรวจ ก่อนนำลงตาราง อย่ากำหนดวันที่หากยังไม่มีข้อมูล"
+            >
+              แตกงานในโปรเจกต์</button
+            ><button
+              data-ai-prompt="ช่วยร่างอัปเดต CEO จากข้อมูลที่เลือก แยกสิ่งที่เสร็จ ผลลัพธ์ เรื่องที่รอการตัดสินใจ และแผนถัดไป"
+            >
+              ร่างอัปเดต CEO
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id="aiError" role="alert" hidden></div>
+      <form id="aiChatForm">
+        <label class="sr-only" for="aiPrompt">คำถามถึงผู้ช่วย AI</label
+        ><textarea
+          id="aiPrompt"
+          maxlength="6000"
+          placeholder="พิมพ์โจทย์ วางอีเมล หรือถามเกี่ยวกับโปรเจกต์…"
+          rows="3"
+          required
+        ></textarea>
+        <div class="ai-compose-actions">
+          <span>ตอบจากข้อมูลที่คุณเลือก<br />บทสนทนาอยู่เฉพาะหน้าต่างนี้</span
+          ><button type="button" id="clearAI" class="textbtn">ล้าง</button
+          ><button id="sendAI" class="primary" disabled>ส่งคำถาม</button>
+        </div>
+        <p class="ai-disclosure">
+          เมื่อกดส่ง ข้อความ บทสนทนาล่าสุด และข้อมูลที่เลือกจะส่งให้ OpenAI
+          ข้อเสนอยังไม่เปลี่ยนตารางจนกว่าคุณจะตรวจและบันทึก
+        </p>
+      </form>
+    </section>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
