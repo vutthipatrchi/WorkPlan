@@ -4,7 +4,24 @@ import { JSDOM, VirtualConsole } from "jsdom";
 import { createLocalServer } from "../backend/server.mjs";
 
 const auth = { async init() {}, account: null };
-const app = await createLocalServer({ port: 0, auth });
+const app = await createLocalServer({
+  port: 0,
+  auth,
+  lineOptions: {
+    summarize: async (messages) => ({
+      answer: "Test fixture",
+      drafts: [
+        {
+          title: "Test fixture requirement LINE",
+          owner: "Test Owner",
+          dueDate: "",
+          notes: "Test fixture",
+          messageIds: messages.map((m) => m.id),
+        },
+      ],
+    }),
+  },
+});
 const windows = [];
 const apiRequests = [];
 const downloads = [];
@@ -17,6 +34,7 @@ const waitFor = async (predicate) => {
 };
 try {
   const response = await fetch(app.origin);
+  const localCookie = response.headers.get("set-cookie").split(";")[0];
   const html = await response.text();
   const entry = html.match(/<script[^>]+src="([^"]+)"/)[1];
   const boot = await (await fetch(app.origin + entry)).text();
@@ -42,6 +60,15 @@ try {
         window.HTMLAnchorElement.prototype.click = function () {};
         window.fetch = async (url, options = {}) => {
           apiRequests.push({ url, options });
+          if (url.startsWith("/api/line"))
+            return fetch(app.origin + url, {
+              ...options,
+              headers: {
+                ...options.headers,
+                Cookie: localCookie,
+                Origin: app.origin,
+              },
+            });
           if (url === "/api/assistant/status")
             return Response.json({
               configured: true,
@@ -255,6 +282,79 @@ try {
   );
   console.log(
     "PASS: project creation/rename, task linking/completion, followups/report, email drafts, AI proposal review/privacy, export/import validation and persistence.",
+  );
+
+  // Exercise the LINE page against the actual local inbox API.
+  const lineEvent = (id) => ({
+    webhookEventId: id,
+    type: "message",
+    timestamp: Date.now(),
+    source: { type: "group", groupId: "ui-group", userId: "ui-sender" },
+    message: {
+      id,
+      type: "text",
+      text: "<img src=x onerror=alert(1)> Test fixture requirement",
+    },
+  });
+  app.lineInbox.receive([lineEvent("discover-ui")]);
+  document.querySelector('[data-page="line"]').click();
+  await waitFor(() => document.querySelector('[data-group="ui-group"]'));
+  assert.equal(document.getElementById("linePage").hidden, false);
+  assert.equal(document.getElementById("schedulePage").hidden, true);
+  const groupForm = document.querySelector('[data-group="ui-group"]');
+  groupForm.elements.namedItem("enabled").checked = true;
+  groupForm.elements.namedItem("name").value = "Test fixture";
+  groupForm.dispatchEvent(
+    new window.Event("submit", { bubbles: true, cancelable: true }),
+  );
+  await waitFor(() => app.lineInbox.snapshot().groups[0].enabled === 1);
+  app.lineInbox.receive([lineEvent("ui-work")]);
+  app.lineInbox.enqueue("ui-group");
+  await app.lineInbox.drain();
+  document.getElementById("lineRefresh").click();
+  await waitFor(() => document.querySelector("[data-review]"));
+  assert.equal(
+    document.querySelector("#lineSummaries img"),
+    null,
+    "LINE text must be escaped",
+  );
+  const lineCount = data().tasks.length;
+  assert.equal(lineCount, 5, "Summaries never auto-save tasks");
+  document.querySelector("[data-review]").click();
+  await waitFor(() => document.getElementById("lineReview").open);
+  const lineForm = document.getElementById("lineReviewForm");
+  assert.equal(
+    lineForm.elements.namedItem("date").value,
+    "",
+    "Do not invent work date",
+  );
+  assert.equal(lineForm.elements.namedItem("owner").value, "Test Owner");
+  submit(window, "lineReviewForm");
+  await waitFor(() =>
+    document
+      .getElementById("lineReviewMessage")
+      .textContent.includes("กรุณาระบุ"),
+  );
+  assert.equal(data().tasks.length, lineCount);
+  lineForm.elements.namedItem("date").value = today;
+  lineForm.elements.namedItem("start").value = "15:00";
+  lineForm.elements.namedItem("end").value = "16:00";
+  submit(window, "lineReviewForm");
+  await waitFor(() => !document.getElementById("lineReview").open);
+  assert.equal(data().tasks.length, lineCount + 1);
+  assert.match(
+    data().tasks.find((t) => t.id.startsWith("line:")).notes,
+    /ผู้รับผิดชอบ: Test Owner/,
+  );
+  assert.equal(
+    app.lineInbox.snapshot().summaries[0].drafts[0].state,
+    "accepted",
+  );
+  document.querySelector('[data-nav="week"]').click();
+  assert.equal(document.getElementById("linePage").hidden, true);
+  assert.equal(document.getElementById("schedulePage").hidden, false);
+  console.log(
+    "PASS: LINE group opt-in, escaped source text, draft review/required scheduling, explicit task save and duplicate prevention.",
   );
 
   const worker = await (await fetch(app.origin + "/sw.js")).text();

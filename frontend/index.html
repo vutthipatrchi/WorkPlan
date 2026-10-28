@@ -101,6 +101,7 @@
         >
           <path d="M5 3h10l4 4v14H5ZM14 3v5h5M9 12h6M9 16h6" /></svg
         ><span>อัปเดต CEO</span></button
+      ><button class="nav" data-page="line"><span>งานจาก LINE</span></button
       ><button class="nav ai-open-button">
         <svg
           class="ui-icon"
@@ -342,7 +343,108 @@
         >
       </div>
 
+      <section id="linePage" class="app-page" hidden>
+        <header>
+          <div>
+            <h1>งานจาก LINE</h1>
+            <p>สรุปบทสนทนาเป็นร่างงาน แล้วตรวจสอบก่อนเพิ่มลงตาราง</p>
+          </div>
+          <button id="lineRefresh">รีเฟรช</button>
+        </header>
+        <p id="lineConnection" role="status">กำลังตรวจการเชื่อมต่อ…</p>
+        <p id="lineMessage" role="status" aria-live="polite"></p>
+        <div class="line-layout">
+          <div>
+            <section class="line-settings">
+              <h3>เวลาสรุปอัตโนมัติ</h3>
+              <form id="lineScheduleForm">
+                <label
+                  >ทุกวัน เวลาไทย (Asia/Bangkok)<input
+                    id="lineTime"
+                    type="time"
+                    value="17:00"
+                    required /></label
+                ><label class="line-check"
+                  ><input
+                    id="lineEnabled"
+                    type="checkbox"
+                    checked
+                  />เปิดสรุปอัตโนมัติ</label
+                ><button type="submit">บันทึกเวลา</button>
+              </form>
+              <p>เปิดแอปและคอมพิวเตอร์ไว้เพื่อรับข้อความและสรุปตามเวลา</p>
+            </section>
+            <section class="line-settings">
+              <h3>กลุ่มที่รับข้อความ</h3>
+              <p>
+                เปิดเฉพาะกลุ่มที่ต้องการ
+                และแจ้งสมาชิกว่าข้อความจะถูกเก็บและส่งให้ AI สรุป
+              </p>
+              <div id="lineGroups"></div>
+            </section>
+            <details class="line-settings">
+              <summary>วิธีเชื่อมต่อ LINE</summary>
+              <p>
+                สร้าง LINE Official Account และเปิด Messaging API จากนั้นตั้งค่า
+                LINE_CHANNEL_SECRET ในไฟล์ .env แล้วเปิดแอปใหม่
+              </p>
+              <p>
+                ตั้ง HTTPS tunnel ไปยังพอร์ตรับ webhook 4778 และใช้เส้นทาง
+                /webhooks/line ใน LINE Developers เปิด Use webhook, Webhook
+                redelivery และ Allow bot to join group chats
+              </p>
+              <p>
+                เชิญบอตเข้ากลุ่ม กดรีเฟรช ตั้งชื่อกลุ่ม และเปิดรับข้อความ
+                เชื่อมต่อ ChatGPT ผ่านเมนูผู้ช่วยก่อนเริ่มสรุป
+              </p>
+              <p>คู่มือฉบับเต็ม: docs/LINE-SETUP-TH.md</p>
+            </details>
+          </div>
+          <div id="lineSummaries" aria-live="polite"></div>
+        </div>
+      </section>
     </main>
+    <dialog id="lineReview">
+      <form id="lineReviewForm">
+        <div class="dialog-head">
+          <h2>ตรวจงานจาก LINE</h2>
+          <button id="lineReviewClose" type="button" aria-label="ปิด">×</button>
+        </div>
+        <label>ชื่องาน<input name="title" maxlength="150" required /></label>
+        <label
+          >ผู้รับผิดชอบ<input
+            name="owner"
+            maxlength="150"
+            placeholder="ยังไม่ระบุ"
+        /></label>
+        <label>โปรเจกต์<select name="projectId"></select></label>
+        <div class="twocol">
+          <label>วันส่ง<input name="dueDate" type="date" /></label
+          ><label
+            >วันที่จะทำงาน *<input name="date" type="date" required
+          /></label>
+        </div>
+        <div class="twocol">
+          <label>เวลาเริ่ม *<input name="start" type="time" required /></label
+          ><label>เวลาสิ้นสุด *<input name="end" type="time" required /></label>
+        </div>
+        <label
+          >รายละเอียด<textarea
+            name="notes"
+            maxlength="2000"
+            rows="3"
+          ></textarea>
+        </label>
+        <details>
+          <summary>ข้อความที่ใช้อ้างอิง</summary>
+          <p id="lineReviewSource" class="line-text"></p>
+        </details>
+        <p id="lineReviewMessage" role="alert"></p>
+        <button id="lineSaveTask" class="primary" type="submit">
+          ยืนยันเพิ่มลงตาราง
+        </button>
+      </form>
+    </dialog>
     <dialog id="editor">
       <div class="modalhead">
         <h2 id="modalTitle">เพิ่มงานใหม่</h2>

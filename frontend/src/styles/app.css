@@ -2,6 +2,7 @@
    Preflight is intentionally omitted to avoid resetting existing forms/dialogs. */
 @layer theme, legacy, utilities;
 @import "tailwindcss/theme.css" layer(theme);
+@import "../features/line/line.css" layer(legacy);
 @import "./base.css" layer(legacy);
 @import "../features/planner/planner.css" layer(legacy);
 @import "../features/projects/projects.css" layer(legacy);
