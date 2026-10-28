@@ -4,7 +4,7 @@ Local day planner with a Vanilla TypeScript + Vite + Tailwind CSS frontend and a
 
 ## Quick start (Windows)
 
-Requires Node.js 22.12+ (or a newer supported release).
+Requires Node.js 22.13+ (or a newer supported release).
 
 1. Run `npm install` once after downloading the source.
 2. Run `npm run dev` to develop at http://127.0.0.1:4777.
@@ -50,3 +50,7 @@ All frontend features are TypeScript ES modules checked in strict mode. There is
 Development unregisters this app's offline worker and clears only its caches, leaving localStorage unchanged. Production generates a versioned offline shell including all build assets. After a production update, close all WorkPlan tabs and reopen so a waiting worker can activate.
 
 Tests use simulated DOM and fake AI responses; real browser layout and real account sign-in still need manual verification. See [Thai usage guide](docs/README-TH.md) for the existing features and data handling.
+
+## LINE inbox
+
+Receive LINE group text, summarize daily at 17:00 Asia/Bangkok, and review drafts before adding tasks. See [Thai setup guide](docs/LINE-SETUP-TH.md) for Channel secret, HTTPS webhook, group opt-in, storage, and migration. LINE inbox data uses local SQLite; existing planner data remains in browser storage.
