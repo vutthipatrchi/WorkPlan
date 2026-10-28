@@ -49,9 +49,6 @@ type Form_aiChatForm = HTMLFormElement & {
   elements: HTMLFormControlsCollection & {};
 };
 interface Elements {
-  "#sampleBanner": HTMLElement;
-  "#clearSamples": HTMLButtonElement;
-  "#emailExample": HTMLButtonElement;
   "#schedulePage": HTMLElement;
   "#fromEmail": HTMLButtonElement;
   "#newTask": HTMLButtonElement;

@@ -91,20 +91,6 @@ export function initializeEmail(): void {
   };
   $("#fromEmail").onclick = () => dialog.showModal();
   $("#closeEmail").onclick = () => dialog.close();
-$("#emailExample").onclick = () => {
-    if (
-      $("#emailBody").value &&
-      !confirm("แทนที่ข้อความที่วางไว้ด้วยอีเมลตัวอย่าง?")
-    )
-      return;
-    $("#emailSubject").value = "Review Requirement ระบบสั่งซื้อ";
-    $("#emailSender").value = "ฝ่ายธุรกิจ";
-    $("#emailProject").value = "ระบบสั่งซื้อ";
-    $("#emailUrl").value = "";
-    $("#emailBody").value =
-      "สวัสดีครับ\nรบกวนดำเนินการดังนี้\n1. ตรวจ Requirement เรื่องการอนุมัติคำสั่งซื้อ\n2. นัดประชุมกับทีม Developer\n3. เตรียม UAT สำหรับขั้นตอนอนุมัติ\nขอบคุณครับ";
-    invalidate();
-  };
   function invalidate() {
     drafts = [];
     source = null;

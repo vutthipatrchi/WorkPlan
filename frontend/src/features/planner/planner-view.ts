@@ -42,10 +42,6 @@ export function render() {
     ' <small style="font-size:13px;font-weight:400">ชม.</small>';
   $("#completed").textContent =
     week.filter((t) => t.status === "done").length + "/" + week.length;
-  $("#sampleBanner").hidden = !workspace.tasks.some((t) => t.sample);
-  $("#sampleBanner").style.display = workspace.tasks.some((t) => t.sample)
-    ? "flex"
-    : "none";
   $("#period").textContent = workspaceUI.todayOnly
     ? "วันนี้ · " +
       fmt(new Date(), { day: "numeric", month: "long", year: "numeric" })

@@ -96,7 +96,7 @@ try {
   }
   const window = await open();
   const document = window.document;
-  assert.equal(document.querySelectorAll("[data-edit]").length, 6);
+  assert.equal(document.querySelectorAll("[data-edit]").length, 0);
   document.getElementById("newTask").click();
   const form = document.getElementById("taskForm");
   form.elements.namedItem("title").value = "TypeScript migration smoke test";
@@ -105,10 +105,29 @@ try {
   );
   const saved = window.localStorage.getItem("ba-dayplan-v1");
   const snapshot = JSON.parse(saved);
-  assert.equal(snapshot.tasks.length, 7);
+  assert.equal(snapshot.tasks.length, 1);
   assert(
     snapshot.tasks.some((t) => t.title === "TypeScript migration smoke test"),
   );
+  const legacy = await open(
+    JSON.stringify({
+      ...snapshot,
+      sample: true,
+      tasks: [
+        ...snapshot.tasks,
+        { ...snapshot.tasks[0], id: "legacy-sample", sample: true },
+      ],
+    }),
+  );
+  const migrated = JSON.parse(legacy.localStorage.getItem("ba-dayplan-v1"));
+  assert.deepEqual(
+    migrated.tasks,
+    snapshot.tasks,
+    "Remove legacy samples while preserving real tasks",
+  );
+  assert.equal(migrated.sample, false);
+  assert.equal(document.getElementById("emailExample"), null);
+  assert.equal(document.getElementById("sampleBanner"), null);
   const reopened = await open(saved);
   assert.equal(reopened.localStorage.getItem("ba-dayplan-v1"), saved);
   assert.match(
@@ -182,7 +201,7 @@ try {
     input.dispatchEvent(new window.Event("input", { bubbles: true }));
   }
   document.getElementById("saveEmailDrafts").click();
-  assert.equal(data().tasks.length, 10);
+  assert.equal(data().tasks.length, 4);
   assert.equal(data().tasks.filter((t) => t.emailSource).length, 3);
   document.querySelector(".ai-open-button").click();
   await waitFor(() => !document.getElementById("sendAI").disabled);
@@ -199,17 +218,17 @@ try {
   assert(!JSON.stringify(request.context).includes("emailSource"));
   assert.equal(
     data().tasks.length,
-    10,
+    4,
     "AI proposals must not be saved automatically",
   );
   document.querySelector("[data-ai-review]").click();
   form.elements.namedItem("date").value = today;
   submit(window, "taskForm");
-  assert.equal(data().tasks.length, 11);
+  assert.equal(data().tasks.length, 5);
   assert(data().tasks.some((t) => t.title === "AI draft integration test"));
   document.getElementById("export").click();
   const backup = await downloads.at(-1).text();
-  assert.equal(JSON.parse(backup).tasks.length, 11);
+  assert.equal(JSON.parse(backup).tasks.length, 5);
   const beforeInvalid = window.localStorage.getItem("ba-dayplan-v1");
   const fileInput = document.getElementById("file");
   Object.defineProperty(fileInput, "files", {
@@ -232,7 +251,7 @@ try {
   const finalWindow = await open(window.localStorage.getItem("ba-dayplan-v1"));
   assert.equal(
     JSON.parse(finalWindow.localStorage.getItem("ba-dayplan-v1")).tasks.length,
-    11,
+    5,
   );
   console.log(
     "PASS: project creation/rename, task linking/completion, followups/report, email drafts, AI proposal review/privacy, export/import validation and persistence.",

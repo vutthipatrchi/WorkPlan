@@ -22,10 +22,10 @@ export function loadWorkspace(): WorkspaceSnapshot | null {
   )
     throw Error("ข้อมูลโปรเจกต์ที่บันทึกไว้ไม่ถูกต้อง");
   return {
-    tasks: d.tasks,
+    tasks: d.tasks.filter((task) => !task.sample),
     projects,
     followups,
-    sample: d.sample === true,
+    sample: false,
   };
 }
 export function saveWorkspace(data: WorkspaceSnapshot): void {

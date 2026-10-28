@@ -195,16 +195,6 @@ export function initializePlanner(): void {
   );
   for (const id of ["search", "categoryFilter", "statusFilter"])
     $("#" + id).addEventListener("input", render);
-$("#clearSamples").onclick = () => {
-  if (
-    confirm("ล้างเฉพาะงานตัวอย่างทั้งหมด? งานที่คุณเพิ่มหรือแก้ไขจะยังอยู่")
-  ) {
-    workspace.tasks = workspace.tasks.filter((t) => !t.sample);
-    workspace.sample = false;
-    save();
-    render();
-  }
-};
   $("#export").onclick = () => {
     const blob = new Blob(
       [
@@ -256,10 +246,10 @@ $("#clearSamples").onclick = () => {
             " เรื่องติดตาม)?",
         )
       ) {
-        workspace.tasks = d.tasks;
+        workspace.tasks = d.tasks.filter((task) => !task.sample);
         workspace.projects = d.projects || [];
         workspace.followups = d.followups || [];
-        workspace.sample = d.sample === true;
+        workspace.sample = false;
         linkLegacyProjects();
         const ok = save();
         render();
