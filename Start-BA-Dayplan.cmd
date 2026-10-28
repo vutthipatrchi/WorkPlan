@@ -13,5 +13,5 @@ if not exist "dist\index.html" (
   pause
   exit /b 1
 )
-node backend\server.mjs
+node --env-file-if-exists=.env backend\server.mjs
 if errorlevel 1 pause

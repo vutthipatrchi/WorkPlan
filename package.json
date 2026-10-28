@@ -5,14 +5,14 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "node backend/server.mjs --dev",
-    "start": "node backend/server.mjs",
+    "dev": "node --env-file-if-exists=.env backend/server.mjs --dev",
+    "start": "node --env-file-if-exists=.env backend/server.mjs",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
-    "test": "npm run build && node tests/backend.test.mjs && node tests/frontend.test.mjs",
+    "test": "npm run build && node tests/backend.test.mjs && node tests/line.test.mjs && node tests/frontend.test.mjs",
     "format": "prettier --write frontend/src frontend/index.html backend tests vite.config.mjs tsconfig.json package.json"
   },
   "devDependencies": {
