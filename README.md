@@ -1,6 +1,6 @@
 # WorkPlan
 
-Local day planner with a Vanilla TypeScript + Vite frontend and a Node.js backend.
+Local day planner with a Vanilla TypeScript + Vite + Tailwind CSS frontend and a Node.js backend.
 
 ## Quick start (Windows)
 
@@ -17,7 +17,7 @@ Stop the previous server before changing between development and normal use. Bot
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Local backend with Vite middleware and automatic page reload |
-| `npm run typecheck` | Strict TypeScript checks for migrated modules |
+| `npm run typecheck` | Strict TypeScript checks for all frontend modules |
 | `npm run build` | Type-check and generate production files in dist/ |
 | `npm start` | Serve the production build at port 4777 |
 | `npm test` | Build, backend tests, and simulated DOM integration tests |
@@ -25,27 +25,27 @@ Stop the previous server before changing between development and normal use. Bot
 
 ## Structure
 
-- `frontend/index.html`: existing page markup.
-- `frontend/src/main.ts`: typed app entry; loads existing features in order.
-- `frontend/src/services/storage.ts`: compatible localStorage adapter.
-- `frontend/src/pwa.ts`: install controls and service-worker lifecycle.
-- `frontend/src/legacy/*.js`: existing planner, projects, email drafts, and assistant features.
-- `frontend/public/`: icons and manifest copied into builds.
-- `backend/`: local HTTP server, OAuth, and AI prompt handling.
-- `tests/`: backend and frontend integration tests.
-- `scripts/windows/`: Windows shortcut helper.
-- `frontend/src/styles/`: stylesheets (dark.css is retained as an unused legacy theme).
-- `frontend/pwa/`: service-worker template used during build.
-- `docs/`: usage and project structure documentation.
+- `frontend/index.html`: page markup.
+- `frontend/src/main.ts`: app composition and feature initialization.
+- `frontend/src/features/`: planner, projects, assistant, and email modules; views and feature CSS live alongside controllers.
+- `frontend/src/components/`: reusable dialog and toast helpers.
+- `frontend/src/services/`: typed API and storage boundaries.
+- `frontend/src/state/workspace.ts`: shared workspace data and UI state.
+- `frontend/src/types/` and `utils/`: domain models, constants, dates, DOM helpers, and validation.
+- `frontend/src/styles/`: global styling and Tailwind entry.
+- `frontend/public/` and `frontend/pwa/`: public assets and offline worker template.
+- `backend/`, `tests/`, `scripts/windows/`, `docs/`: server, tests, Windows helpers, and guides.
 - `dist/`: generated frontend; do not edit or commit.
 
-See [project structure](docs/STRUCTURE.md) for where to make changes.
+See [project structure](docs/STRUCTURE.md) for the full tree and where to make changes.
 
-## Migration scope
+## Styling
 
-This is the first incremental TypeScript migration, not a full rewrite. The four existing feature scripts still share classic-script globals and are not type-checked yet. Vite emits them as hashed assets; the typed entry loads them sequentially. The storage adapter deliberately treats legacy record arrays as unknown until domain validation is migrated. Existing import validators remain in the feature scripts.
+Use Tailwind utilities in HTML and feature templates. `frontend/src/styles/app.css` is the stylesheet entry; existing styles live in the `legacy` cascade layer below utilities. Preflight is intentionally disabled during migration. All 20 static inline style attributes in the page have been replaced with utilities; feature CSS and dynamic styles remain. See [structure guide](docs/STRUCTURE.md) for examples.
 
-Next migrate one feature at a time to ES modules with explicit Task/Project types, replacing the temporary window.workplanStorage bridge. Avoid importing the existing scripts directly as modules until their shared globals are removed.
+## Module architecture
+
+All frontend features are TypeScript ES modules checked in strict mode. There is no classic-script loader or window.workplanStorage bridge. Shared workspace data lives in one state module; event handlers update it and explicitly render affected views. Existing localStorage keys, backup JSON format, and API routes are preserved. Persisted data is validated before startup; invalid data is left untouched instead of being replaced with sample tasks.
 
 Development unregisters this app's offline worker and clears only its caches, leaving localStorage unchanged. Production generates a versioned offline shell including all build assets. After a production update, close all WorkPlan tabs and reopen so a waiting worker can activate.
 

@@ -1,5 +1,14 @@
-@import "./base.css";
-@import "../features/planner/planner.css";
-@import "../features/projects/projects.css";
-@import "../features/assistant/assistant.css";
-@import "./workspace.css";
+/* Keep existing browser defaults while feature styles migrate incrementally.
+   Preflight is intentionally omitted to avoid resetting existing forms/dialogs. */
+@layer theme, legacy, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "./base.css" layer(legacy);
+@import "../features/planner/planner.css" layer(legacy);
+@import "../features/projects/projects.css" layer(legacy);
+@import "../features/assistant/assistant.css" layer(legacy);
+@import "./workspace.css" layer(legacy);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Explicit paths work with the backend's Vite middleware and production builds. */
+@source "../../index.html";
+@source "../";

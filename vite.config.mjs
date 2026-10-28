@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import tailwindcss from "@tailwindcss/vite";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,7 @@ export default defineConfig({
     assetsInlineLimit: 0,
   },
   plugins: [
+    tailwindcss(),
     {
       name: "workplan-offline-shell",
       apply: "build",
