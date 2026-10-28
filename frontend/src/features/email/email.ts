@@ -1,5 +1,17 @@
-// Local, deterministic suggestions. The user reviews every task before saving.
-function emailCategory(text) {
+import { workspace, workspaceUI, save } from "../../state/workspace";
+import { $, esc, eventElement } from "../../utils/dom";
+import { parseDate, monday, validISODate } from "../../utils/date";
+import { CATS } from "../../types/constants";
+
+import { toast } from "../../components/toast";
+import type {
+  Task,
+  EmailSource,
+  EmailDraft,
+  Category,
+} from "../../types/workspace";
+import { render } from "../planner/planner-view";
+function emailCategory(text: string): Category {
   if (/\bUAT\b|ทดสอบ|test scenario/i.test(text)) return "uat";
   if (/ประชุม|สัมภาษณ์|นัด|meeting|interview|kick.?off/i.test(text))
     return "meeting";
@@ -10,13 +22,13 @@ function emailCategory(text) {
   if (/requirement|ความต้องการ/i.test(text)) return "requirement";
   return "other";
 }
-function explicitDueDate(text) {
+function explicitDueDate(text: string) {
   const match = text.match(
     /(?:ส่ง|ภายใน|กำหนด|deadline|due(?:\s+date)?|by)\s*[:：]?\s*(\d{4}-\d{2}-\d{2})(?!\d)/i,
   );
   return match && validISODate(match[1]) ? match[1] : "";
 }
-function emailSuggestions(body, subject) {
+function emailSuggestions(body: string, subject: string): EmailDraft[] {
   const current = body
     .split(/\r?\n/)
     .filter(
@@ -70,16 +82,16 @@ function emailSuggestions(body, subject) {
     selected: true,
   }));
 }
-(() => {
-  let drafts = [],
-    source = null;
+export function initializeEmail(): void {
+  let drafts: EmailDraft[] = [],
+    source: EmailSource | null = null;
   const dialog = $("#emailDialog");
-  const message = (text) => {
+  const message = (text: string) => {
     $("#emailMessage").textContent = text;
   };
   $("#fromEmail").onclick = () => dialog.showModal();
   $("#closeEmail").onclick = () => dialog.close();
-  $("#emailExample").onclick = () => {
+$("#emailExample").onclick = () => {
     if (
       $("#emailBody").value &&
       !confirm("แทนที่ข้อความที่วางไว้ด้วยอีเมลตัวอย่าง?")
@@ -135,13 +147,13 @@ function emailSuggestions(body, subject) {
       body,
       url,
     };
-    drafts = emailSuggestions(body, source.subject);
+    drafts = emailSuggestions(body, source!.subject);
     renderDrafts();
-    const duplicate = tasks.some(
+    const duplicate = workspace.tasks.some(
       (t) =>
         t.emailSource &&
         t.emailSource.body === body &&
-        t.emailSource.subject === source.subject,
+        t.emailSource.subject === source!.subject,
     );
     message(
       duplicate
@@ -167,14 +179,31 @@ function emailSuggestions(body, subject) {
     renderDrafts();
   };
   $("#drafts").addEventListener("input", (e) => {
-    const card = e.target.closest("[data-draft]");
-    if (!card || !e.target.dataset.field) return;
-    const field = e.target.dataset.field;
-    drafts[Number(card.dataset.draft)][field] =
-      field === "selected" ? e.target.checked : e.target.value;
+    const target = eventElement(e);
+    if (!(
+      target instanceof HTMLInputElement || target instanceof HTMLSelectElement
+    ))
+      return;
+    const card = target.closest<HTMLElement>("[data-draft]");
+    const key = target.dataset.field;
+    if (!card || !key) return;
+    const draft = drafts[Number(card.dataset.draft)];
+    if (!draft) return;
+    if (key === "selected" && target instanceof HTMLInputElement)
+      draft.selected = target.checked;
+    else if (key === "category" && Object.hasOwn(CATS, target.value))
+      draft.category = target.value as Category;
+    else if (
+      key === "title" ||
+      key === "dueDate" ||
+      key === "date" ||
+      key === "start" ||
+      key === "end"
+    )
+      draft[key] = target.value;
   });
   $("#drafts").onclick = (e) => {
-    const b = e.target.closest("[data-remove]");
+    const b = eventElement(e).closest<HTMLElement>("[data-remove]");
     if (b) {
       drafts.splice(Number(b.dataset.remove), 1);
       renderDrafts();
@@ -211,11 +240,11 @@ function emailSuggestions(body, subject) {
       !confirm("มีงานที่วางเวลาทำหลังวันครบกำหนดส่ง ต้องการบันทึกต่อหรือไม่?")
     )
       return;
-    const repeated = tasks.some(
+    const repeated = workspace.tasks.some(
       (t) =>
         t.emailSource &&
-        t.emailSource.body === source.body &&
-        t.emailSource.subject === source.subject,
+        t.emailSource.body === source!.body &&
+        t.emailSource.subject === source!.subject,
     );
     if (
       repeated &&
@@ -224,7 +253,7 @@ function emailSuggestions(body, subject) {
       )
     )
       return;
-    const additions = chosen.map((d) => ({
+    const additions: Task[] = chosen.map((d) => ({
       id: crypto.randomUUID(),
       title: d.title.trim(),
       category: d.category,
@@ -234,7 +263,7 @@ function emailSuggestions(body, subject) {
       end: d.end,
       project: $("#emailProject").value.trim(),
       projectId:
-        projects.find(
+        workspace.projects.find(
           (p) =>
             p.name.toLowerCase() ===
             $("#emailProject").value.trim().toLowerCase(),
@@ -243,9 +272,9 @@ function emailSuggestions(body, subject) {
       status: "todo",
       priority: "normal",
       sample: false,
-      emailSource: { ...source },
+      emailSource: { ...source! },
     }));
-    const all = [...tasks, ...additions];
+    const all = [...workspace.tasks, ...additions];
     const overlap = additions.some((a) =>
       all.some(
         (b) =>
@@ -263,17 +292,17 @@ function emailSuggestions(body, subject) {
       )
     )
       return;
-    const old = tasks;
-    tasks = all;
+    const old = workspace.tasks;
+    workspace.tasks = all;
     if (!save()) {
-      tasks = old;
+      workspace.tasks = old;
       message(
         "บันทึกไม่สำเร็จ ร่างงานยังอยู่ กรุณาส่งออกข้อมูลเดิมเพื่อลดความเสี่ยงก่อนลองอีกครั้ง",
       );
       return;
     }
-    anchor = monday(parseDate(additions[0].date));
-    todayOnly = false;
+    workspaceUI.anchor = monday(parseDate(additions[0].date));
+    workspaceUI.todayOnly = false;
     $("#search").value = "";
     $("#categoryFilter").value = "";
     $("#statusFilter").value = "";
@@ -283,4 +312,4 @@ function emailSuggestions(body, subject) {
     invalidate();
     toast("เพิ่ม " + additions.length + " งานจากอีเมลแล้ว");
   };
-})();
+}

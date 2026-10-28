@@ -61,9 +61,9 @@ export default defineConfig({
       },
     },
     {
-      name: "workplan-legacy-reload",
+      name: "workplan-page-reload",
       handleHotUpdate({ server }) {
-        // Classic scripts cannot accept module HMR; reload to reinitialize shared state.
+        // Event handlers have no HMR disposal hooks; reload to avoid duplicate listeners.
         server.ws.send({ type: "full-reload" });
         return [];
       },

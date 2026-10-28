@@ -1,0 +1,315 @@
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 25px 0;
+}
+
+.stat {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stat strong {
+  font-size: 27px;
+  display: block;
+  margin-top: 5px;
+}
+
+.stat span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stat i {
+  font-style: normal;
+  font-size: 21px;
+  color: var(--blue);
+  background: #eef2ff;
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.workspace {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.toolbar {
+  padding: 20px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.period {
+  font-size: 17px;
+  font-weight: 650;
+  margin-right: auto;
+}
+
+.switch {
+  padding: 4px;
+  background: #f3f5f9;
+  border-radius: 9px;
+  display: flex;
+  gap: 3px;
+}
+
+.switch button {
+  background: transparent;
+  border: 0;
+  padding: 7px 14px;
+}
+
+.switch .selected {
+  background: white;
+  box-shadow: 0 1px 4px #182b5120;
+  color: var(--blue);
+}
+
+.filters {
+  padding: 0 20px 17px;
+  display: flex;
+  gap: 10px;
+}
+
+#search {
+  min-width: 150px;
+  width: 240px;
+}
+
+.calendar-scroll {
+  overflow: auto;
+}
+
+.calendar {
+  min-width: 760px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(100px, 1fr));
+  border-top: 1px solid var(--line);
+}
+
+.day {
+  min-height: 370px;
+  border-right: 1px solid var(--line);
+  padding: 10px 8px;
+  position: relative;
+}
+
+.day:last-child {
+  border: 0;
+}
+
+.day.today {
+  background: #f8faff;
+}
+
+.dayhead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 3px 0 17px;
+}
+
+.dayhead b {
+  font-size: 18px;
+  color: var(--ink);
+  font-weight: 500;
+  padding: 4px 7px;
+}
+
+.today .dayhead b {
+  background: var(--blue);
+  color: white;
+  border-radius: 8px;
+}
+
+.task {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-left: 3px solid var(--task-color, #6681d9);
+  border-radius: 6px;
+  background: var(--task-bg, #eef2ff);
+  padding: 10px 9px;
+  margin: 0 0 9px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.task:hover {
+  filter: brightness(0.97);
+  background: var(--task-bg);
+}
+
+.task small {
+  display: block;
+  color: #68748a;
+  font-size: 10px;
+}
+
+.task strong {
+  display: block;
+  font-weight: 600;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.task .tag {
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+.task.done {
+  opacity: 0.55;
+}
+
+.task.done strong {
+  text-decoration: line-through;
+}
+
+.addday {
+  width: 100%;
+  border: 1px dashed var(--line);
+  color: #8b96ab;
+  font-size: 12px;
+  padding: 7px;
+  background: transparent;
+}
+
+.legend {
+  padding: 16px 20px;
+  display: flex;
+  gap: 17px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+
+.list {
+  padding: 0 20px 20px;
+}
+
+.row {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.row input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue);
+}
+
+.row .info {
+  flex: 1;
+}
+
+.row strong {
+  font-size: 14px;
+}
+
+.row small {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+}
+
+.today-panel {
+  margin: 0 20px 20px;
+  padding: 12px 16px;
+  background: #f5f8ff;
+  border-radius: 9px;
+  color: #59709a;
+  font-size: 12px;
+}
+@media (min-width: 1400px) {
+  .day {
+    min-height: 440px;
+  }
+}
+@media (max-width: 720px) {
+  .stats {
+    gap: 8px;
+    margin: 20px 0;
+  }
+
+  .stat {
+    padding: 12px;
+  }
+
+  .stat i {
+    display: none;
+  }
+
+  .stat strong {
+    font-size: 22px;
+  }
+
+  .stat span {
+    font-size: 10px;
+  }
+
+  .toolbar {
+    padding: 15px;
+    gap: 7px;
+  }
+
+  .period {
+    width: 100%;
+    font-size: 15px;
+  }
+
+  .filters {
+    padding: 0 15px 15px;
+    flex-wrap: wrap;
+  }
+
+  #search {
+    width: 100%;
+  }
+
+  .row {
+    gap: 10px;
+  }
+
+  .row .badge {
+    display: none;
+  }
+
+  .legend {
+    gap: 12px;
+  }
+}
+
+.due-label {
+  color: #9b692d;
+  font-size: 10px;
+  display: block;
+  margin-top: 5px;
+}

@@ -1,39 +1,33 @@
-/** Storage key and JSON shape remain compatible with existing backups. */
+import type { WorkspaceSnapshot } from "../types/workspace";
+import {
+  isRecord,
+  validTask,
+  validProject,
+  validFollowup,
+} from "../utils/validation";
 export const WORKSPACE_KEY = "ba-dayplan-v1";
-export interface WorkspaceSnapshot {
-  tasks: unknown[];
-  projects: unknown[];
-  followups: unknown[];
-  sample: boolean;
-}
 export function loadWorkspace(): WorkspaceSnapshot | null {
   const raw = localStorage.getItem(WORKSPACE_KEY);
   if (!raw) return null;
-  const data: unknown = JSON.parse(raw);
+  const d: unknown = JSON.parse(raw);
+  if (!isRecord(d) || !Array.isArray(d.tasks) || !d.tasks.every(validTask))
+    throw Error("ข้อมูลตารางที่บันทึกไว้ไม่ถูกต้อง กรุณาสำรองข้อมูลก่อนแก้ไข");
+  const projects = d.projects === undefined ? [] : d.projects,
+    followups = d.followups === undefined ? [] : d.followups;
   if (
-    !data ||
-    typeof data !== "object" ||
-    !("tasks" in data) ||
-    !Array.isArray(data.tasks)
+    !Array.isArray(projects) ||
+    !projects.every(validProject) ||
+    !Array.isArray(followups) ||
+    !followups.every(validFollowup)
   )
-    return null;
+    throw Error("ข้อมูลโปรเจกต์ที่บันทึกไว้ไม่ถูกต้อง");
   return {
-    tasks: data.tasks,
-    projects:
-      "projects" in data && Array.isArray(data.projects) ? data.projects : [],
-    followups:
-      "followups" in data && Array.isArray(data.followups)
-        ? data.followups
-        : [],
-    sample: "sample" in data && data.sample === true,
+    tasks: d.tasks,
+    projects,
+    followups,
+    sample: d.sample === true,
   };
 }
-export function saveWorkspace(snapshot: WorkspaceSnapshot): void {
-  localStorage.setItem(WORKSPACE_KEY, JSON.stringify(snapshot));
-}
-// Temporary bridge for classic scripts, removed as each feature becomes a TS module.
-declare global {
-  interface Window {
-    workplanStorage: { load: typeof loadWorkspace; save: typeof saveWorkspace };
-  }
+export function saveWorkspace(data: WorkspaceSnapshot): void {
+  localStorage.setItem(WORKSPACE_KEY, JSON.stringify(data));
 }

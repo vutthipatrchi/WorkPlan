@@ -6,6 +6,15 @@ import { createLocalServer } from "../backend/server.mjs";
 const auth = { async init() {}, account: null };
 const app = await createLocalServer({ port: 0, auth });
 const windows = [];
+const apiRequests = [];
+const downloads = [];
+const waitFor = async (predicate) => {
+  for (let i = 0; i < 100; i++) {
+    if (predicate()) return;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  assert.fail("Timed out waiting for UI update");
+};
 try {
   const response = await fetch(app.origin);
   const html = await response.text();
@@ -15,6 +24,7 @@ try {
     const errors = [];
     const console = new VirtualConsole();
     console.on("jsdomError", (error) => errors.push(error.message));
+    console.on("error", (error) => errors.push(String(error)));
     const dom = new JSDOM(html, {
       url: app.origin,
       runScripts: "dangerously",
@@ -23,6 +33,40 @@ try {
       beforeParse(window) {
         window.matchMedia = () => ({ matches: false, addEventListener() {} });
         window.confirm = () => true;
+        window.Blob = Blob;
+        window.URL.createObjectURL = (blob) => {
+          downloads.push(blob);
+          return "blob:test";
+        };
+        window.URL.revokeObjectURL = () => {};
+        window.HTMLAnchorElement.prototype.click = function () {};
+        window.fetch = async (url, options = {}) => {
+          apiRequests.push({ url, options });
+          if (url === "/api/assistant/status")
+            return Response.json({
+              configured: true,
+              account: "test@example.invalid",
+              models: [{ slug: "test-model", name: "Test model" }],
+            });
+          if (url === "/api/assistant")
+            return Response.json({
+              answer: "ร่างงานสำหรับตรวจสอบ",
+              drafts: [
+                {
+                  title: "AI draft integration test",
+                  projectId: "",
+                  category: "analysis",
+                  dueDate: "",
+                  date: "",
+                  start: "09:00",
+                  end: "10:00",
+                  notes: "",
+                  priority: "normal",
+                },
+              ],
+            });
+          throw Error("Unexpected test request: " + url);
+        };
         window.HTMLDialogElement.prototype.showModal = function () {
           this.open = true;
         };
@@ -74,10 +118,133 @@ try {
   const projectNav = reopened.document.querySelector('[data-page="projects"]');
   projectNav.click();
   assert.equal(reopened.document.getElementById("projectsPage").hidden, false);
+
+  // Exercise controller -> shared state -> view -> storage across feature boundaries.
+  const submit = (window, id) =>
+    window.document
+      .getElementById(id)
+      .dispatchEvent(
+        new window.Event("submit", { bubbles: true, cancelable: true }),
+      );
+  const data = () => JSON.parse(window.localStorage.getItem("ba-dayplan-v1"));
+  document.getElementById("newProject").click();
+  const projectForm = document.getElementById("projectForm");
+  projectForm.elements.namedItem("name").value = "Module integration project";
+  submit(window, "projectForm");
+  assert.equal(data().projects.length, 1);
+  const projectId = data().projects[0].id;
+  const taskId = data().tasks.find(
+    (t) => t.title === "TypeScript migration smoke test",
+  ).id;
+  document.querySelector('[data-edit="' + taskId + '"]').click();
+  form.elements.namedItem("project").value = "Module integration project";
+  form.elements.namedItem("status").value = "done";
+  submit(window, "taskForm");
+  assert.equal(data().tasks.find((t) => t.id === taskId).projectId, projectId);
+  assert.equal(data().tasks.find((t) => t.id === taskId).status, "done");
+  assert(data().tasks.find((t) => t.id === taskId).completedAt);
+  document.querySelector('[data-project-edit="' + projectId + '"]').click();
+  projectForm.elements.namedItem("name").value = "Renamed integration project";
+  submit(window, "projectForm");
+  assert.equal(
+    data().tasks.find((t) => t.id === taskId).project,
+    "Renamed integration project",
+  );
+  document.getElementById("newFollowup").click();
+  const followupForm = document.getElementById("followupForm");
+  followupForm.elements.namedItem("projectId").value = projectId;
+  followupForm.elements.namedItem("question").value = "Approve migration";
+  submit(window, "followupForm");
+  assert.equal(data().followups.length, 1);
+  document.getElementById("generateReport").click();
+  assert.match(
+    document.getElementById("reportText").value,
+    /Renamed integration project/,
+  );
+  assert.match(
+    document.getElementById("reportText").value,
+    /TypeScript migration smoke test/,
+  );
+  assert.match(
+    document.getElementById("reportText").value,
+    /Approve migration/,
+  );
+  document.getElementById("fromEmail").click();
+  document.getElementById("emailBody").value =
+    "1. Review requirements\n2. Schedule meeting\n3. Prepare UAT";
+  submit(window, "emailInputForm");
+  assert.equal(document.querySelectorAll("[data-draft]").length, 3);
+  const today = data().tasks.find((t) => t.id === taskId).date;
+  for (const input of document.querySelectorAll(
+    '[data-draft] [data-field="date"]',
+  )) {
+    input.value = today;
+    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  }
+  document.getElementById("saveEmailDrafts").click();
+  assert.equal(data().tasks.length, 10);
+  assert.equal(data().tasks.filter((t) => t.emailSource).length, 3);
+  document.querySelector(".ai-open-button").click();
+  await waitFor(() => !document.getElementById("sendAI").disabled);
+  const contextSelect = document.getElementById("aiContextSelect");
+  contextSelect.value = "all";
+  contextSelect.dispatchEvent(new window.Event("change", { bubbles: true }));
+  document.getElementById("aiPrompt").value = "ช่วยเสนองาน";
+  submit(window, "aiChatForm");
+  await waitFor(() => document.querySelector("[data-ai-review]"));
+  const request = JSON.parse(
+    apiRequests.find((r) => r.url === "/api/assistant").options.body,
+  );
+  assert(request.context.projects.length > 0);
+  assert(!JSON.stringify(request.context).includes("emailSource"));
+  assert.equal(
+    data().tasks.length,
+    10,
+    "AI proposals must not be saved automatically",
+  );
+  document.querySelector("[data-ai-review]").click();
+  form.elements.namedItem("date").value = today;
+  submit(window, "taskForm");
+  assert.equal(data().tasks.length, 11);
+  assert(data().tasks.some((t) => t.title === "AI draft integration test"));
+  document.getElementById("export").click();
+  const backup = await downloads.at(-1).text();
+  assert.equal(JSON.parse(backup).tasks.length, 11);
+  const beforeInvalid = window.localStorage.getItem("ba-dayplan-v1");
+  const fileInput = document.getElementById("file");
+  Object.defineProperty(fileInput, "files", {
+    configurable: true,
+    value: [{ size: 20, text: async () => '{"version":1,"tasks":[{}]}' }],
+  });
+  fileInput.dispatchEvent(new window.Event("change", { bubbles: true }));
+  await waitFor(() =>
+    document.getElementById("toast").textContent.includes("ไฟล์ไม่ถูกต้อง"),
+  );
+  assert.equal(window.localStorage.getItem("ba-dayplan-v1"), beforeInvalid);
+  Object.defineProperty(fileInput, "files", {
+    configurable: true,
+    value: [{ size: backup.length, text: async () => backup }],
+  });
+  fileInput.dispatchEvent(new window.Event("change", { bubbles: true }));
+  await waitFor(() =>
+    document.getElementById("toast").textContent.includes("นำเข้าตาราง"),
+  );
+  const finalWindow = await open(window.localStorage.getItem("ba-dayplan-v1"));
+  assert.equal(
+    JSON.parse(finalWindow.localStorage.getItem("ba-dayplan-v1")).tasks.length,
+    11,
+  );
+  console.log(
+    "PASS: project creation/rename, task linking/completion, followups/report, email drafts, AI proposal review/privacy, export/import validation and persistence.",
+  );
+
   const worker = await (await fetch(app.origin + "/sw.js")).text();
   const assets = JSON.parse(worker.match(/const ASSETS = (.*);/)[1]);
   assert(assets.includes(entry));
-  assert(assets.some((p) => /planner-project.*\.js$/.test(p)));
+  assert(
+    !assets.some((p) => p.includes("planner-project")),
+    "Features must be bundled as modules",
+  );
   for (const asset of assets)
     assert.equal((await fetch(app.origin + asset)).status, 200, asset);
   // Execute the actual service-worker install handler: status alone does not
@@ -110,7 +277,7 @@ try {
     "PASS: offline service worker installs every asset including the desktop icon.",
   );
   console.log(
-    "PASS: built app initialization, existing feature order, task creation, storage reload, project navigation, offline asset completeness.",
+    "PASS: built app initialization, ES module composition, task creation, storage reload, project navigation, offline asset completeness.",
   );
 } finally {
   windows.forEach((window) => window.close());
