@@ -353,8 +353,9 @@
         </header>
         <p id="lineConnection" role="status">กำลังตรวจการเชื่อมต่อ…</p>
         <p id="lineMessage" role="status" aria-live="polite"></p>
-        <div class="line-layout">
-          <div>
+        <details id="lineSettings" class="line-settings-panel">
+          <summary>ตั้งค่า LINE · กลุ่มและเวลาสรุป</summary>
+          <div class="line-settings-grid">
             <section class="line-settings">
               <h3>เวลาสรุปอัตโนมัติ</h3>
               <form id="lineScheduleForm">
@@ -400,8 +401,23 @@
               <p>คู่มือฉบับเต็ม: docs/LINE-SETUP-TH.md</p>
             </details>
           </div>
-          <div id="lineSummaries" aria-live="polite"></div>
+        </details>
+        <div class="line-view-toolbar">
+          <div
+            class="line-view-switch"
+            role="group"
+            aria-label="รูปแบบการตรวจงาน LINE"
+          >
+            <button type="button" id="lineInboxMode" aria-pressed="true">
+              กล่องรับงาน
+            </button>
+            <button type="button" id="lineFocusMode" aria-pressed="false">
+              ตรวจทีละงาน
+            </button>
+          </div>
+          <span id="linePendingCount" role="status"></span>
         </div>
+        <div id="lineSummaries"></div>
       </section>
     </main>
     <dialog id="lineReview">

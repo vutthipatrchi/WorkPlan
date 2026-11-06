@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { createLocalServer } from "../backend/server.mjs";
-
 const auth = { async init() {}, account: null };
 const app = await createLocalServer({
   port: 0,
@@ -10,15 +9,17 @@ const app = await createLocalServer({
   lineOptions: {
     summarize: async (messages) => ({
       answer: "Test fixture",
-      drafts: [
-        {
-          title: "Test fixture requirement LINE",
-          owner: "Test Owner",
-          dueDate: "",
-          notes: "Test fixture",
-          messageIds: messages.map((m) => m.id),
-        },
-      ],
+      drafts: messages.some((m) => m.text === "ไม่มีงานใหม่")
+        ? []
+        : [
+            {
+              title: "Test fixture requirement LINE",
+              owner: "Test Owner",
+              dueDate: "",
+              notes: "Test fixture",
+              messageIds: messages.map((m) => m.id),
+            },
+          ],
     }),
   },
 });
@@ -308,6 +309,10 @@ try {
     new window.Event("submit", { bubbles: true, cancelable: true }),
   );
   await waitFor(() => app.lineInbox.snapshot().groups[0].enabled === 1);
+  // Wait for the group's refresh to finish before asking for a new summary.
+  await waitFor(
+    () => document.querySelector('[data-group="ui-group"]') !== groupForm,
+  );
   app.lineInbox.receive([lineEvent("ui-work")]);
   app.lineInbox.enqueue("ui-group");
   await app.lineInbox.drain();
@@ -355,6 +360,140 @@ try {
   assert.equal(document.getElementById("schedulePage").hidden, false);
   console.log(
     "PASS: LINE group opt-in, escaped source text, draft review/required scheduling, explicit task save and duplicate prevention.",
+  );
+
+  // Both layouts use the same pending queue, keep selection, and remove handled drafts.
+  app.lineInbox.receive([lineEvent("ui-next-a")]);
+  app.lineInbox.enqueue("ui-group");
+  await app.lineInbox.drain();
+  app.lineInbox.receive([lineEvent("ui-next-b")]);
+  app.lineInbox.enqueue("ui-group");
+  await app.lineInbox.drain();
+  document.querySelector('[data-page="line"]').click();
+  await waitFor(
+    () => document.querySelectorAll(".line-work-item").length === 2,
+  );
+  assert.equal(
+    document.getElementById("lineInboxMode").getAttribute("aria-pressed"),
+    "true",
+  );
+  const queue = [...document.querySelectorAll(".line-work-item")].map(
+    (b) => b.dataset.selectDraft,
+  );
+  document.querySelectorAll(".line-work-item")[1].click();
+  assert.equal(
+    document.querySelector("[data-review]").dataset.review,
+    queue[1],
+  );
+  document.getElementById("lineFocusMode").click();
+  assert.equal(document.querySelector(".line-inbox-layout"), null);
+  assert(document.querySelector(".line-focus-layout"));
+  assert.equal(
+    document.querySelector("[data-review]").dataset.review,
+    queue[1],
+  );
+  document.getElementById("lineRefresh").click();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(
+    document.querySelector("[data-review]").dataset.review,
+    queue[1],
+  );
+  document.querySelector("[data-dismiss]").click();
+  await waitFor(
+    () => document.querySelector("[data-review]")?.dataset.review === queue[0],
+  );
+  assert.equal(data().tasks.length, lineCount + 1, "Skip must not save a task");
+  document.getElementById("lineInboxMode").click();
+  assert.equal(document.querySelectorAll(".line-work-item").length, 1);
+  const remaining = app.lineInbox
+    .snapshot()
+    .summaries.find((s) => s.drafts.some((d) => d.id === queue[0]));
+  app.lineInbox.receive([
+    {
+      webhookEventId: "ui-unsend",
+      type: "unsend",
+      source: { type: "group", groupId: "ui-group" },
+      unsend: { messageId: remaining.messages[0].id },
+    },
+  ]);
+  document.getElementById("lineRefresh").click();
+  await waitFor(() => !document.querySelector("[data-review]"));
+  assert(document.querySelector(".line-empty"));
+  assert(document.querySelector(".line-history"));
+  assert.equal(document.getElementById("lineSettings").open, false);
+  const historyEntries = [...document.querySelectorAll(".line-history-entry")];
+  assert(
+    historyEntries.some((e) => e.textContent.includes("เพิ่มลงตารางแล้ว")),
+  );
+  assert(historyEntries.some((e) => e.textContent.includes("ข้ามแล้ว")));
+  for (const entry of historyEntries) {
+    assert.equal(
+      entry.querySelector('[data-line-detail^="history-summary:"] .line-text')
+        .textContent,
+      "Test fixture",
+    );
+    assert(
+      entry
+        .querySelector('[data-line-detail^="history-source:"] .line-text')
+        .textContent.includes("<img src=x onerror=alert(1)>"),
+    );
+    assert.equal(
+      entry.querySelector("img"),
+      null,
+      "History must escape source text",
+    );
+  }
+  const history = document.querySelector(".line-history");
+  history.open = true;
+  const summaryDetails = history.querySelector(
+    '[data-line-detail^="history-summary:"]',
+  );
+  const sourceDetails = history.querySelector(
+    '[data-line-detail^="history-source:"]',
+  );
+  summaryDetails.open = true;
+  sourceDetails.open = true;
+  // A new empty summary also forces a refresh; opened history must remain open.
+  const noWorkEvent = lineEvent("ui-no-work");
+  noWorkEvent.message.text = "ไม่มีงานใหม่";
+  app.lineInbox.receive([noWorkEvent]);
+  app.lineInbox.enqueue("ui-group");
+  await app.lineInbox.drain();
+  const noWorkSummary = app.lineInbox
+    .snapshot()
+    .summaries.find((s) => s.status === "ready" && !s.drafts.length);
+  assert(noWorkSummary);
+  document.getElementById("lineRefresh").click();
+  await waitFor(() =>
+    document.querySelector(
+      `[data-line-detail="history-source:${noWorkSummary.id}"]`,
+    ),
+  );
+  assert.equal(document.querySelector(".line-history").open, true);
+  for (const key of [
+    summaryDetails.dataset.lineDetail,
+    sourceDetails.dataset.lineDetail,
+  ])
+    assert.equal(
+      document.querySelector(`[data-line-detail="${key}"]`).open,
+      true,
+    );
+  const noWorkHistory = document
+    .querySelector(`[data-line-detail="history-source:${noWorkSummary.id}"]`)
+    .closest(".line-history-entry");
+  assert(noWorkHistory.textContent.includes("ไม่มีงานใหม่ที่ต้องเพิ่มลงตาราง"));
+  assert.equal(
+    noWorkHistory.querySelector(
+      '[data-line-detail^="history-summary:"] .line-text',
+    ).textContent,
+    "Test fixture",
+  );
+  assert.equal(
+    noWorkHistory.querySelector(".line-source .line-text").textContent,
+    "ไม่มีงานใหม่",
+  );
+  console.log(
+    "PASS: LINE inbox/focus modes, selection across refresh, sequential dismissal, revoked-source removal, readable completed/empty-summary history and preserved expanded details.",
   );
 
   const worker = await (await fetch(app.origin + "/sw.js")).text();

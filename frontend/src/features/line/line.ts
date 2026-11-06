@@ -1,3 +1,4 @@
+import { renderLineInbox, pendingLineItems, type LineMode } from "./line-view";
 import { workspace, workspaceUI, save } from "../../state/workspace";
 import { esc, errorMessage } from "../../utils/dom";
 import { validTask } from "../../utils/validation";
@@ -6,7 +7,7 @@ import { render } from "../planner/planner-view";
 import { toast } from "../../components/toast";
 import type { Task } from "../../types/workspace";
 
-type Draft = {
+export type Draft = {
   id: string;
   title: string;
   owner: string;
@@ -15,7 +16,7 @@ type Draft = {
   messageIds: string[];
   state: string;
 };
-type Summary = {
+export type Summary = {
   id: string;
   groupId: string;
   groupName: string;
@@ -26,7 +27,7 @@ type Summary = {
   drafts: Draft[];
   messages: { id: string; sender: string; timestamp: number; text: string }[];
 };
-type Inbox = {
+export type Inbox = {
   configured: boolean;
   webhookPort: number | null;
   schedule: { time: string; enabled: number; timezone: string };
@@ -54,6 +55,25 @@ async function request(path = "", data?: unknown) {
 export function initializeLine(): void {
   let inbox: Inbox | null = null;
   let loading = false;
+  let mode: LineMode = "inbox";
+  let selectedId: string | null = null;
+  const savedIds = () => new Set(workspace.tasks.map((task) => task.id));
+  function renderInbox() {
+    if (inbox)
+      selectedId = renderLineInbox(inbox, selectedId, mode, savedIds());
+  }
+  function advance(id: string) {
+    if (!inbox) return;
+    const items = pendingLineItems(inbox, new Set()).filter(
+      (item) =>
+        item.draft.id === id || !savedIds().has("line:" + item.draft.id),
+    );
+    const index = items.findIndex((item) => item.draft.id === id);
+    selectedId =
+      items[index + 1]?.draft.id ||
+      items.find((item) => item.draft.id !== id)?.draft.id ||
+      null;
+  }
   let reviewing: { draft: Draft; summary: Summary } | null = null;
   const dialog = el<HTMLDialogElement>("lineReview");
   const form = el<HTMLFormElement>("lineReviewForm");
@@ -68,6 +88,9 @@ export function initializeLine(): void {
     loading = true;
     try {
       inbox = (await request()) as Inbox;
+      window.dispatchEvent(
+        new CustomEvent("dayplan:line-updated", { detail: inbox }),
+      );
       el("lineConnection").textContent = inbox.configured
         ? (inbox.schedule.enabled
             ? "พร้อมรับข้อความจาก LINE · สรุปทุกวัน "
@@ -90,30 +113,7 @@ export function initializeLine(): void {
               )
               .join("")
           : '<p class="empty">ยังไม่พบกลุ่ม · เชิญบอตเข้ากลุ่ม แล้วกดรีเฟรช<br><small>ระบบจะเริ่มเก็บข้อความหลังเปิดใช้งานกลุ่มเท่านั้น</small></p>';
-      const labels: Record<string, string> = {
-        queued: "รอสรุป",
-        processing: "กำลังสรุป",
-        ready: "สรุปแล้ว",
-        error: "สรุปไม่สำเร็จ",
-        revoked: "ข้อความถูกยกเลิก",
-      };
-      el("lineSummaries").innerHTML = inbox.summaries.length
-        ? inbox.summaries
-            .map(
-              (s) =>
-                `<article class="line-summary"><div class="line-summary-heading"><h3>${esc(s.groupName)}</h3><span>${esc(labels[s.status] || s.status)}</span></div><small>${esc(new Date(s.created).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" }))} · เวลาไทย</small><p class="line-text">${esc(s.answer || s.error || "กำลังเตรียมผลสรุป")}</p>${s.status === "error" ? `<button data-retry="${esc(s.id)}">ลองสรุปใหม่</button>` : ""}${s.status === "ready" && !s.drafts.length ? "<p>ไม่มีงานใหม่ที่ต้องเพิ่มลงตาราง</p>" : ""}<div class="line-drafts">${s.drafts
-                  .map((d) => {
-                    const saved = workspace.tasks.some(
-                      (t) => t.id === "line:" + d.id,
-                    );
-                    return `<section class="line-draft"><h4>${esc(d.title)}</h4><p>ผู้รับผิดชอบ: ${esc(d.owner || "ยังไม่ระบุ")} · วันส่ง: ${esc(d.dueDate || "ยังไม่ระบุ")}</p><p class="line-text">${esc(d.notes)}</p>${d.state === "pending" && !saved ? `<div class="line-actions"><button class="primary" data-review="${esc(d.id)}">ตรวจและเพิ่มลงตาราง</button><button data-dismiss="${esc(d.id)}">ข้ามงานนี้</button></div>` : `<small>${saved || d.state === "accepted" ? "เพิ่มลงตารางแล้ว" : "ข้ามแล้ว"}</small>`}</section>`;
-                  })
-                  .join(
-                    "",
-                  )}</div>${s.messages.length ? `<details><summary>ข้อความต้นทาง ${s.messages.length} ข้อความ</summary>${s.messages.map((m) => `<div class="line-source"><small>ผู้ส่ง ${esc(m.sender || "ไม่ระบุ")} · ${esc(new Date(m.timestamp).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" }))}</small><p class="line-text">${esc(m.text)}</p></div>`).join("")}</details>` : ""}</article>`,
-            )
-            .join("")
-        : '<div class="empty">ยังไม่มีผลสรุปจาก LINE<br><small>เมื่อรับข้อความแล้ว ระบบจะสรุปตามเวลาที่ตั้งไว้ หรือกด “สรุปตอนนี้”</small></div>';
+      renderInbox();
     } catch (e) {
       message(errorMessage(e));
     } finally {
@@ -125,6 +125,14 @@ export function initializeLine(): void {
     ?.addEventListener("click", () => {
       void refresh();
     });
+  el("lineInboxMode").onclick = () => {
+    mode = "inbox";
+    renderInbox();
+  };
+  el("lineFocusMode").onclick = () => {
+    mode = "focus";
+    renderInbox();
+  };
   el("lineRefresh").onclick = () => {
     message("");
     void refresh();
@@ -171,7 +179,10 @@ export function initializeLine(): void {
     );
     if (!button) return;
     try {
-      if (button.dataset.summarize) {
+      if (button.dataset.selectDraft) {
+        selectedId = button.dataset.selectDraft;
+        renderInbox();
+      } else if (button.dataset.summarize) {
         button.disabled = true;
         const result = await request("/summarize", {
           groupId: button.dataset.summarize,
@@ -187,10 +198,12 @@ export function initializeLine(): void {
         await request("/retry", { id: button.dataset.retry });
         await refresh();
       } else if (button.dataset.dismiss) {
+        button.disabled = true;
         await request("/draft", {
           id: button.dataset.dismiss,
           state: "dismissed",
         });
+        advance(button.dataset.dismiss);
         await refresh();
       } else if (button.dataset.review && inbox) {
         const summary = inbox.summaries.find((s) =>
@@ -300,6 +313,7 @@ export function initializeLine(): void {
           "บันทึกงานแล้ว แต่ยังอัปเดตสถานะฝั่ง LINE ไม่สำเร็จ งานจะไม่ถูกเพิ่มซ้ำในเบราว์เซอร์นี้",
         );
       }
+      advance(draft.id);
       dialog.close();
       reviewing = null;
       toast("เพิ่มงานจาก LINE แล้ว");
