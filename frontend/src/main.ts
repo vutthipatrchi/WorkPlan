@@ -1,4 +1,5 @@
 import { initializeLine } from "./features/line/line";
+import { initializeNotifications } from "./features/notifications/notifications";
 import { initializeWorkspace, save } from "./state/workspace";
 import { initializePlanner } from "./features/planner/planner";
 import { render } from "./features/planner/planner-view";
@@ -19,6 +20,7 @@ async function start(): Promise<void> {
   render();
   save();
   initializePwa();
+  initializeNotifications();
   document.documentElement.dataset.appReady = "true";
 }
 void start().catch((error: unknown) => {

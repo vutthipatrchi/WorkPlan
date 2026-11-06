@@ -2,6 +2,126 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { createLocalServer } from "../backend/server.mjs";
+import { readFile } from "node:fs/promises";
+import { stripTypeScriptTypes } from "node:module";
+
+const modelSource = await readFile(
+  new URL("../frontend/src/features/notifications/model.ts", import.meta.url),
+  "utf8",
+);
+const modelJs = stripTypeScriptTypes(modelSource);
+const { taskNotices, lineNotices, inQuietHours, defaultSettings } =
+  await import(
+    "data:text/javascript;base64," + Buffer.from(modelJs).toString("base64")
+  );
+const reminderNow = new Date("2026-10-28T09:00:00").getTime();
+const reminderTasks = [
+  {
+    id: "soon",
+    title: "Soon",
+    date: "2026-10-28",
+    start: "09:05",
+    dueDate: "2026-10-29",
+    status: "todo",
+  },
+  {
+    id: "done",
+    title: "Done",
+    date: "2026-10-28",
+    start: "09:05",
+    dueDate: "2026-10-29",
+    status: "done",
+  },
+  {
+    id: "later",
+    title: "Later",
+    date: "2026-10-28",
+    start: "10:00",
+    dueDate: "2026-11-01",
+    status: "todo",
+  },
+];
+assert.deepEqual(
+  taskNotices(reminderTasks, reminderNow, 1).map((n) => n.taskId),
+  ["soon"],
+);
+assert.equal(
+  taskNotices(reminderTasks, reminderNow + 11 * 60000, 1)[0].id,
+  taskNotices(reminderTasks, reminderNow, 1)[0].id,
+);
+assert.equal(
+  taskNotices(reminderTasks, new Date("2026-10-27T23:59:59").getTime(), 1)
+    .length,
+  0,
+);
+assert.equal(
+  taskNotices(reminderTasks, new Date("2026-10-28T00:00:00").getTime(), 1)
+    .length,
+  1,
+);
+assert.deepEqual(
+  taskNotices(reminderTasks, reminderNow, 7).map((n) => n.taskId),
+  ["soon", "later"],
+);
+assert.equal(
+  taskNotices([{ ...reminderTasks[0], dueDate: "" }], reminderNow, 1).length,
+  0,
+);
+assert.equal(
+  taskNotices([{ ...reminderTasks[0], dueDate: undefined }], reminderNow, 1)
+    .length,
+  0,
+);
+assert.equal(
+  taskNotices([{ ...reminderTasks[0], status: "done" }], reminderNow, 1).length,
+  0,
+);
+assert.equal(
+  taskNotices(reminderTasks, new Date("2026-10-30T09:00:00").getTime(), 1)[0]
+    .id,
+  taskNotices(reminderTasks, reminderNow, 1)[0].id,
+);
+assert.equal(
+  taskNotices(
+    [{ ...reminderTasks[0], date: "2026-10-30", start: "12:00" }],
+    reminderNow,
+    1,
+  )[0].id,
+  taskNotices(reminderTasks, reminderNow, 1)[0].id,
+);
+assert.notEqual(
+  taskNotices(
+    [{ ...reminderTasks[0], dueDate: "2026-10-28" }],
+    reminderNow,
+    1,
+  )[0].id,
+  taskNotices(reminderTasks, reminderNow, 1)[0].id,
+);
+assert.equal(
+  inQuietHours(defaultSettings, new Date("2026-10-28T23:00:00")),
+  true,
+);
+assert.equal(
+  inQuietHours(defaultSettings, new Date("2026-10-28T07:59:00")),
+  true,
+);
+assert.equal(
+  inQuietHours(defaultSettings, new Date("2026-10-28T08:00:00")),
+  false,
+);
+const noticeSummaries = ["a", "b"].map((id) => ({
+  id,
+  groupName: id,
+  created: "2026-10-28T10:00:00Z",
+  status: "ready",
+  drafts: [{ id, state: "pending" }],
+}));
+assert.equal(lineNotices(noticeSummaries, new Set()).length, 1);
+assert.equal(
+  lineNotices(noticeSummaries, new Set(["line:a", "line:b"])).length,
+  0,
+);
+
 const auth = { async init() {}, account: null };
 const app = await createLocalServer({
   port: 0,
@@ -39,7 +159,7 @@ try {
   const html = await response.text();
   const entry = html.match(/<script[^>]+src="([^"]+)"/)[1];
   const boot = await (await fetch(app.origin + entry)).text();
-  async function open(saved) {
+  async function open(saved, savedNotices, clock) {
     const errors = [];
     const console = new VirtualConsole();
     console.on("jsdomError", (error) => errors.push(error.message));
@@ -50,6 +170,7 @@ try {
       resources: "usable",
       virtualConsole: console,
       beforeParse(window) {
+        if (clock) window.Date.now = () => clock.now;
         window.matchMedia = () => ({ matches: false, addEventListener() {} });
         window.confirm = () => true;
         window.Blob = Blob;
@@ -103,6 +224,11 @@ try {
         };
         window.HTMLElement.prototype.scrollIntoView = function () {};
         if (saved) window.localStorage.setItem("ba-dayplan-v1", saved);
+        if (savedNotices)
+          window.localStorage.setItem(
+            "ba-dayplan-notifications-v1",
+            savedNotices,
+          );
       },
     });
     windows.push(dom.window);
@@ -136,6 +262,78 @@ try {
   assert.equal(snapshot.tasks.length, 1);
   assert(
     snapshot.tasks.some((t) => t.title === "TypeScript migration smoke test"),
+  );
+  const clock = { now: reminderNow };
+  const deadlineSnapshot = {
+    ...snapshot,
+    tasks: [{ ...snapshot.tasks[0], ...reminderTasks[0] }],
+  };
+  const deadlineWindow = await open(
+    JSON.stringify(deadlineSnapshot),
+    JSON.stringify({ settings: { lead: 30 }, notices: [] }),
+    clock,
+  );
+  const deadlineState = (w) =>
+    JSON.parse(w.localStorage.getItem("ba-dayplan-notifications-v1"));
+  assert.equal(deadlineState(deadlineWindow).settings.deadlineLeadDays, 1);
+  assert.equal(
+    deadlineState(deadlineWindow).notices.filter((n) => n.kind === "task")
+      .length,
+    1,
+  );
+  deadlineWindow.document.getElementById("notificationBell").click();
+  deadlineWindow.document.querySelector("[data-notice-snooze]").click();
+  deadlineWindow.document.getElementById("notificationClose").click();
+  clock.now += 11 * 60000; // Snooze expires after the scheduled work start.
+  deadlineWindow.document.getElementById("notificationBell").click();
+  let deadlineNotice = deadlineState(deadlineWindow).notices.find(
+    (n) => n.kind === "task",
+  );
+  assert.equal(deadlineNotice.read, false);
+  assert.equal(deadlineNotice.resolved, false);
+  assert.equal(deadlineNotice.snoozeUntil, 0);
+  deadlineWindow.document.getElementById("notificationReadAll").click();
+  const deadlineSaved = deadlineWindow.localStorage.getItem(
+    "ba-dayplan-notifications-v1",
+  );
+  deadlineWindow.close();
+  clock.now = new Date("2026-10-30T09:00:00").getTime();
+  const nextDayWindow = await open(
+    JSON.stringify(deadlineSnapshot),
+    deadlineSaved,
+    clock,
+  );
+  deadlineNotice = deadlineState(nextDayWindow).notices.find(
+    (n) => n.kind === "task",
+  );
+  assert.equal(
+    deadlineNotice.read,
+    true,
+    "Deadline reminder must not repeat on a new day or reload",
+  );
+  assert.equal(deadlineNotice.resolved, false);
+  assert.equal(
+    deadlineState(nextDayWindow).notices.filter((n) => n.kind === "task")
+      .length,
+    1,
+  );
+  nextDayWindow.close();
+  const completedWindow = await open(
+    JSON.stringify({
+      ...deadlineSnapshot,
+      tasks: deadlineSnapshot.tasks.map((t) => ({ ...t, status: "done" })),
+    }),
+    deadlineSaved,
+    clock,
+  );
+  assert.equal(
+    deadlineState(completedWindow).notices.find((n) => n.kind === "task")
+      .resolved,
+    true,
+  );
+  completedWindow.close();
+  console.log(
+    "PASS: deadline reminder migration, snooze after work start, no daily repeat across reload, and completion resolution.",
   );
   const legacy = await open(
     JSON.stringify({
@@ -318,6 +516,54 @@ try {
   await app.lineInbox.drain();
   document.getElementById("lineRefresh").click();
   await waitFor(() => document.querySelector("[data-review]"));
+  await waitFor(() => !document.getElementById("notificationCount").hidden);
+  document.getElementById("notificationBell").click();
+  assert.equal(document.getElementById("notificationDialog").open, true);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const noticeState = () =>
+    JSON.parse(window.localStorage.getItem("ba-dayplan-notifications-v1"));
+  const lineNotice = noticeState().notices.find((n) => n.kind === "line");
+  assert(lineNotice);
+  document.querySelector("[data-notice-snooze]").click();
+  assert(
+    noticeState().notices.find((n) => n.id === lineNotice.id).snoozeUntil >
+      Date.now(),
+  );
+  document.getElementById("notificationClose").click();
+  document.getElementById("lineRefresh").click();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(
+    noticeState().notices.filter((n) => n.id === lineNotice.id).length,
+    1,
+  );
+  assert(
+    noticeState().notices.find((n) => n.id === lineNotice.id).snoozeUntil >
+      Date.now(),
+  );
+  document.getElementById("notificationBell").click();
+  document.getElementById("notificationReadAll").click();
+  assert.equal(document.getElementById("notificationCount").hidden, true);
+  const noticeReload = await open(
+    window.localStorage.getItem("ba-dayplan-v1"),
+    window.localStorage.getItem("ba-dayplan-notifications-v1"),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal(
+    noticeReload.document.getElementById("notificationCount").hidden,
+    true,
+  );
+  const restored = JSON.parse(
+    noticeReload.localStorage.getItem("ba-dayplan-notifications-v1"),
+  ).notices;
+  assert.equal(restored.filter((n) => n.id === lineNotice.id).length, 1);
+  assert.equal(restored.find((n) => n.id === lineNotice.id).read, true);
+  noticeReload.close();
+  document.querySelector("[data-notice-open]").click();
+  assert.equal(document.getElementById("notificationDialog").open, false);
+  assert.equal(document.getElementById("linePage").hidden, false);
+  console.log(
+    "PASS: notification grouping, deadline windows and stable identity, quiet hours, snooze, read state across refresh/reload and opening LINE inbox.",
+  );
   assert.equal(
     document.querySelector("#lineSummaries img"),
     null,

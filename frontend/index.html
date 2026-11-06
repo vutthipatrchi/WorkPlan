@@ -123,6 +123,15 @@
     </aside>
     <main>
       <div class="top">
+        <button
+          id="notificationBell"
+          type="button"
+          aria-label="การแจ้งเตือน"
+          aria-haspopup="dialog"
+        >
+          🔔 <span class="notification-bell-label">การแจ้งเตือน</span>
+          <span id="notificationCount" hidden>0</span>
+        </button>
         <span class="top-label"
           >พื้นที่ทำงานส่วนตัว &nbsp; / &nbsp; ตารางงาน BA
           <span class="focus-label">บนเครื่องนี้</span></span
@@ -420,6 +429,68 @@
         <div id="lineSummaries"></div>
       </section>
     </main>
+    <dialog id="notificationDialog" aria-labelledby="notificationTitle">
+      <div class="notification-header">
+        <h2 id="notificationTitle">การแจ้งเตือน</h2>
+        <button
+          id="notificationClose"
+          type="button"
+          aria-label="ปิดการแจ้งเตือน"
+        >
+          ×
+        </button>
+      </div>
+      <button id="notificationReadAll" type="button">อ่านทั้งหมดแล้ว</button>
+      <p id="notificationStorage" role="status"></p>
+      <div id="notificationList"></div>
+      <details class="notification-settings">
+        <summary>ตั้งค่าการแจ้งเตือน</summary>
+        <form id="notificationSettings">
+          <label
+            ><input type="checkbox" name="line" /> งานจาก LINE รอตรวจ</label
+          >
+          <label><input type="checkbox" name="task" /> ก่อนถึงวันส่งงาน</label>
+          <label
+            >เตือนก่อนวันส่ง
+            <select name="deadlineLeadDays">
+              <option value="1">1 วัน</option>
+              <option value="3">3 วัน</option>
+              <option value="7">7 วัน</option>
+            </select></label
+          >
+          <small
+            >เตือนครั้งเดียวต่อวันส่ง ไม่เตือนซ้ำทุกวัน
+            งานที่ไม่ระบุวันส่งจะไม่แจ้งเตือน หากเปิดแอปหลังวันส่ง
+            ระบบจะแสดงงานที่ยังไม่เสร็จด้วย</small
+          >
+          <label
+            ><input type="checkbox" name="system" />
+            ระบบสรุปหรือการเชื่อมต่อมีปัญหา</label
+          >
+          <label
+            ><input type="checkbox" name="quiet" />
+            งดแจ้งเตือนเดสก์ท็อปในช่วงพัก</label
+          >
+          <div class="notification-times">
+            <label>เริ่ม <input name="quietStart" type="time" required /></label
+            ><label
+              >สิ้นสุด <input name="quietEnd" type="time" required
+            /></label>
+          </div>
+          <small>ใช้เวลาเครื่องของคุณ · ช่วงพักยังดูรายการในกระดิ่งได้</small>
+          <button type="submit" class="primary">บันทึกการตั้งค่า</button>
+        </form>
+        <button id="notificationDesktop" type="button">
+          เปิดแจ้งเตือนเดสก์ท็อป
+        </button>
+        <p id="notificationPermission" role="status"></p>
+        <small
+          >ต้องเปิด BA Dayplan และเครื่องไว้
+          การพักแท็บของเบราว์เซอร์อาจทำให้เตือนช้า ไม่มีการส่งข้อความเข้ากลุ่ม
+          LINE</small
+        >
+      </details>
+    </dialog>
     <dialog id="lineReview">
       <form id="lineReviewForm">
         <div class="dialog-head">

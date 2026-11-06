@@ -8,6 +8,7 @@
 @import "../features/projects/projects.css" layer(legacy);
 @import "../features/assistant/assistant.css" layer(legacy);
 @import "./workspace.css" layer(legacy);
+@import "../features/notifications/notifications.css" layer(legacy);
 @import "tailwindcss/utilities.css" layer(utilities);
 
 /* Explicit paths work with the backend's Vite middleware and production builds. */
