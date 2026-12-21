@@ -360,9 +360,94 @@ try {
     reopened.document.getElementById("content").textContent,
     /TypeScript migration smoke test/,
   );
+  // The app opens on projects; tasks without a project stay reachable there.
+  assert.equal(reopened.document.getElementById("projectsPage").hidden, false);
+  assert.equal(reopened.document.getElementById("schedulePage").hidden, true);
+  assert.match(
+    reopened.document.getElementById("projectDetail").textContent,
+    /งานที่ไม่มีโปรเจกต์[\s\S]*TypeScript migration smoke test/,
+  );
   const projectNav = reopened.document.querySelector('[data-page="projects"]');
   projectNav.click();
   assert.equal(reopened.document.getElementById("projectsPage").hidden, false);
+
+  // Project home: most urgent status first, selection, inline completion, free time.
+  {
+    const now = new Date();
+    const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const project = (id, status) => ({
+      id,
+      name: "Project " + id,
+      status,
+      priority: "normal",
+      ...Object.fromEntries(
+        "brief goal sponsor owner milestone milestoneDate measure baseline target actual evidence notes"
+          .split(" ")
+          .map((k) => [k, ""]),
+      ),
+    });
+    const task = (id, start, end) => ({
+      ...snapshot.tasks[0],
+      id,
+      title: "Task " + id,
+      date: iso,
+      start,
+      end,
+      project: "Project calm",
+      projectId: "calm",
+      status: "todo",
+    });
+    const home = await open(
+      JSON.stringify({
+        sample: false,
+        projects: [project("calm", "active"), project("stuck", "blocked")],
+        followups: [],
+        tasks: [
+          task("one", "09:00", "10:00"),
+          task("two", "13:00", "14:00"),
+          task("three", "13:30", "15:00"),
+        ],
+      }),
+    );
+    const $ = (selector) => home.document.querySelector(selector);
+    assert.equal(
+      $(".project-item[aria-pressed='true']").dataset.projectDetail,
+      "stuck",
+      "Blocked projects come first",
+    );
+    $('[data-project-detail="calm"]').click();
+    assert.equal(
+      home.document.querySelectorAll("#projectDetail .task-row").length,
+      3,
+    );
+    $('#projectDetail [data-check="one"]').click();
+    const stored = JSON.parse(home.localStorage.getItem("ba-dayplan-v1"));
+    assert.equal(stored.tasks.find((t) => t.id === "one").status, "done");
+    assert.equal($("#projectsPage").hidden, false, "Completing stays in place");
+    $("#newTask").click();
+    assert.equal(
+      $("#taskForm").elements.namedItem("project").value,
+      "Project calm",
+    );
+    $('[data-nav="today"]').click();
+    assert.equal($("#schedulePage").hidden, false);
+    const gaps = home.document.querySelectorAll("#content .gap");
+    assert.equal(gaps.length, 1);
+    gaps[0].click();
+    const taskForm = $("#taskForm").elements;
+    assert.equal(taskForm.namedItem("start").value, "10:00");
+    assert.equal(taskForm.namedItem("end").value, "13:00");
+    assert.equal(
+      [...home.document.querySelectorAll("#content .task-row")].filter((r) =>
+        r.textContent.includes("เวลาซ้อน"),
+      ).length,
+      1,
+    );
+    home.close();
+    console.log(
+      "PASS: project home ordering, selection and inline completion, agenda free time and overlap.",
+    );
+  }
 
   // Exercise controller -> shared state -> view -> storage across feature boundaries.
   const submit = (window, id) =>

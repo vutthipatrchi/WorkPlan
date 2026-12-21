@@ -10,10 +10,10 @@ export const workspace: WorkspaceSnapshot = {
 };
 export const workspaceUI = {
   anchor: monday(new Date()),
-  mode: "week",
   todayOnly: false,
   persistError: false,
-  currentPage: "schedule",
+  currentPage: "projects",
+  selectedProject: "",
 };
 export function emptyProject(name = ""): Project {
   return {

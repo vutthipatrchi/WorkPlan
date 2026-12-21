@@ -1,116 +1,169 @@
-import { workspace, workspaceUI } from "../../state/workspace";
-import { $, esc } from "../../utils/dom";
-import { localDate, parseDate, addDays, fmt, minutes } from "../../utils/date";
-import { CATS } from "../../types/constants";
-
+import { workspace, workspaceUI, projectName } from "../../state/workspace";
+import type { Task } from "../../types/workspace";
+import { $, esc, keepFocus } from "../../utils/dom";
+import {
+  localDate,
+  addDays,
+  fmt,
+  minutes,
+  shortDay,
+  dueText,
+} from "../../utils/date";
 import { renderPortfolio } from "../projects/projects-view";
-function selected() {
-  return workspace.tasks
-    .filter((t) =>
-      workspaceUI.todayOnly
-        ? t.date === localDate(new Date())
-        : t.date >= localDate(workspaceUI.anchor) &&
-          t.date <= localDate(addDays(workspaceUI.anchor, 6)),
-    )
-    .sort(
-      (a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start),
-    );
+import { byTime, hoursOf, hoursText, taskRow } from "./task-row";
+
+const MIN_GAP = 30;
+const FULL_DAY = 8;
+
+function filters() {
+  return {
+    q: $("#search").value.toLowerCase().trim(),
+    category: $("#categoryFilter").value,
+    status: $("#statusFilter").value,
+  };
 }
-function filtered() {
-  const q = $("#search").value.toLowerCase().trim(),
-    cat = $("#categoryFilter").value,
-    status = $("#statusFilter").value;
-  return selected().filter(
-    (t) =>
-      (!q || (t.title + " " + t.project).toLowerCase().includes(q)) &&
-      (!cat || t.category === cat) &&
-      (!status ||
-        (status === "done" ? t.status === "done" : t.status !== "done")),
+function matches(t: Task, f: ReturnType<typeof filters>): boolean {
+  return (
+    (!f.q || (t.title + " " + t.project).toLowerCase().includes(f.q)) &&
+    (!f.category || t.category === f.category) &&
+    (!f.status || (f.status === "done") === (t.status === "done"))
   );
 }
-export function render() {
-  const week = workspace.tasks.filter(
-    (t) =>
-      t.date >= localDate(workspaceUI.anchor) &&
-      t.date <= localDate(addDays(workspaceUI.anchor, 6)),
-  );
-  $("#total").textContent = String(week.length);
-  $("#hours").innerHTML =
-    week
-      .reduce((s, t) => s + (minutes(t.end) - minutes(t.start)) / 60, 0)
-      .toLocaleString("th-TH", { maximumFractionDigits: 1 }) +
-    ' <small style="font-size:13px;font-weight:400">ชม.</small>';
-  $("#completed").textContent =
-    week.filter((t) => t.status === "done").length + "/" + week.length;
-  $("#period").textContent = workspaceUI.todayOnly
-    ? "วันนี้ · " +
-      fmt(new Date(), { day: "numeric", month: "long", year: "numeric" })
-    : fmt(workspaceUI.anchor, { day: "numeric", month: "short" }) +
-      " – " +
-      fmt(addDays(workspaceUI.anchor, 6), {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-  $("#weekView").classList.toggle(
-    "selected",
-    workspaceUI.mode === "week" && !workspaceUI.todayOnly,
-  );
-  $("#listView").classList.toggle(
-    "selected",
-    workspaceUI.mode === "list" || workspaceUI.todayOnly,
-  );
-  document
-    .querySelectorAll<HTMLElement>("[data-nav]")
-    .forEach((b) =>
-      b.classList.toggle(
-        "active",
-        b.dataset.nav === (workspaceUI.todayOnly ? "today" : "week"),
+/** Tasks of one day in time order, with the free time between them. */
+function dayRows(tasks: Task[], date: string, showGaps: boolean): string {
+  let busyUntil = "",
+    html = "";
+  for (const t of tasks) {
+    const gap = busyUntil ? minutes(t.start) - minutes(busyUntil) : 0;
+    if (showGaps && gap >= MIN_GAP)
+      html += `<button class="gap" data-add="${date}" data-start="${esc(busyUntil)}" data-end="${esc(t.start)}"><span>${esc(busyUntil)}–${esc(t.start)}</span><span>ว่าง ${hoursText(gap / 60)}</span><span class="gap-add">เพิ่มงานช่วงนี้</span></button>`;
+    const overlap =
+      t.status !== "done" &&
+      tasks.some(
+        (o) =>
+          o !== t &&
+          o.status !== "done" &&
+          o.start < t.end &&
+          o.end > t.start &&
+          (o.start < t.start || (o.start === t.start && o.id < t.id)),
+      );
+    html += taskRow(t, { project: true, overlap });
+    if (t.end > busyUntil) busyUntil = t.end;
+  }
+  return html;
+}
+function renderDay(d: Date, filtering: boolean, f: ReturnType<typeof filters>) {
+  const date = localDate(d),
+    today = localDate(new Date()),
+    all = workspace.tasks.filter((t) => t.date === date).sort(byTime),
+    shown = filtering ? all.filter((t) => matches(t, f)) : all;
+  if (filtering && !shown.length) return "";
+  return `<section class="day${date === today ? " is-today" : ""}${date < today ? " is-past" : ""}" id="day-${date}"><header class="day-head"><h2><b>${d.getDate()}</b> ${fmt(d, { weekday: "long" })}</h2><p>${date === today ? "วันนี้" : ""}${date === today && all.length ? " · " : ""}${all.length ? hoursText(hoursOf(all)) : ""}</p></header><div class="day-rows">${shown.length ? dayRows(shown, date, !filtering && date >= today) : '<p class="day-empty">ยังไม่มีงาน</p>'}<button class="day-add" data-add="${date}" aria-label="เพิ่มงาน ${esc(shortDay(date))}">เพิ่มงาน</button></div></section>`;
+}
+function weekStrip(): string {
+  const today = localDate(new Date());
+  return `<div class="week-strip" role="group" aria-label="ภาระงานแต่ละวัน">${Array.from(
+    { length: 7 },
+    (_, i) => {
+      const d = addDays(workspaceUI.anchor, i),
+        date = localDate(d),
+        hours = hoursOf(workspace.tasks.filter((t) => t.date === date));
+      return `<button data-jump="${date}" class="${date === today ? "is-today" : ""}"><span>${esc(fmt(d, { weekday: "short" }))} <b>${d.getDate()}</b></span><small>${hours ? hoursText(hours) : "ว่าง"}</small><i style="--load:${Math.min(100, (hours / FULL_DAY) * 100)}%"></i></button>`;
+    },
+  ).join("")}</div>`;
+}
+function railSection(title: string, rows: string[]): string {
+  return rows.length
+    ? `<section><h2>${title} <span>${rows.length}</span></h2>${rows.join("")}</section>`
+    : "";
+}
+function renderRail(): void {
+  const today = localDate(new Date()),
+    soon = localDate(addDays(new Date(), 7)),
+    open = workspace.tasks.filter((t) => t.status !== "done");
+  const row = (attr: string, title: string, meta: string, late: boolean) =>
+    `<button class="rail-row" ${attr}><strong>${esc(title)}</strong><small${late ? ' class="late"' : ""}>${esc(meta)}</small></button>`;
+  const due = open
+    .filter((t) => t.dueDate && t.dueDate <= soon)
+    .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))
+    .map((t) =>
+      row(
+        `data-edit="${esc(t.id)}"`,
+        t.title,
+        dueText(t.dueDate!),
+        t.dueDate! < today,
       ),
     );
-  const list = filtered();
-  if (workspaceUI.mode === "week" && !workspaceUI.todayOnly) {
+  const follow = workspace.followups
+    .filter((f) => f.status === "open" && f.dueDate && f.dueDate <= soon)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .map((f) =>
+      row(
+        `data-followup-edit="${esc(f.id)}"`,
+        f.question,
+        `${f.owner || projectName(f.projectId)} · ${dueText(f.dueDate, false, "ตาม")}`,
+        f.dueDate < today,
+      ),
+    );
+  const carried = workspaceUI.todayOnly
+    ? open
+        .filter((t) => t.date < today)
+        .sort(byTime)
+        .map((t) =>
+          row(
+            `data-edit="${esc(t.id)}"`,
+            t.title,
+            "วางไว้ " + shortDay(t.date),
+            false,
+          ),
+        )
+    : [];
+  $("#agendaRail").innerHTML =
+    railSection("ค้างจากวันก่อน", carried) +
+      railSection("ต้องส่งใน 7 วัน", due) +
+      railSection("ต้องตามใน 7 วัน", follow) ||
+    '<p class="rail-empty">ไม่มีกำหนดส่งหรือเรื่องที่ต้องตามใน 7 วันนี้</p>';
+}
+export function render() {
+  keepFocus(() => {
+    const now = new Date(),
+      today = localDate(now),
+      first = workspaceUI.todayOnly ? now : workspaceUI.anchor,
+      days = workspaceUI.todayOnly
+        ? [now]
+        : Array.from({ length: 7 }, (_, i) => addDays(workspaceUI.anchor, i)),
+      last = days[days.length - 1],
+      scope = workspace.tasks.filter(
+        (t) => t.date >= localDate(first) && t.date <= localDate(last),
+      ),
+      done = scope.filter((t) => t.status === "done").length;
+    $("#period").textContent = workspaceUI.todayOnly
+      ? fmt(now, { weekday: "long", day: "numeric", month: "long" })
+      : fmt(first, { day: "numeric", month: "short" }) +
+        " – " +
+        fmt(last, { day: "numeric", month: "short", year: "numeric" });
+    $("#periodSummary").textContent = scope.length
+      ? `${scope.length} งาน · ${hoursText(hoursOf(scope))} · เสร็จแล้ว ${done}`
+      : "ยังไม่มีงานในช่วงนี้";
+    $("#weekStepper").hidden = workspaceUI.todayOnly;
+    const f = filters(),
+      filtering = !!(f.q || f.category || f.status),
+      list = days.map((d) => renderDay(d, filtering, f)).join("");
     $("#content").innerHTML =
-      '<div class="calendar-scroll"><div class="calendar">' +
-      Array.from({ length: 7 }, (_, i) => {
-        const d = addDays(workspaceUI.anchor, i),
-          date = localDate(d);
-        return (
-          '<div class="day ' +
-          (date === localDate(new Date()) ? "today" : "") +
-          '"><div class="dayhead">' +
-          fmt(d, { weekday: "short" }) +
-          " <b>" +
-          d.getDate() +
-          "</b></div>" +
-          list
-            .filter((t) => t.date === date)
-            .map((t) => {
-              const c = CATS[t.category];
-              return `<button class="task ${t.status === "done" ? "done" : ""}" style="--task-color:${c.color};--task-bg:${c.bg}" data-edit="${esc(t.id)}"><small>${esc(t.start)} – ${esc(t.end)} ${t.priority === "high" ? "· สำคัญ" : ""}</small><strong>${t.status === "done" ? "✓ " : ""}${esc(t.title)}</strong><span class="tag">${esc(t.project || c.label)}</span>${t.dueDate ? '<small class="due-label">ส่ง ' + esc(t.dueDate) + "</small>" : ""}${t.emailSource ? "<small>✉ จากอีเมล</small>" : ""}${t.status === "progress" ? "<small>● กำลังทำ</small>" : ""}</button>`;
-            })
-            .join("") +
-          `<button class="addday" data-date="${date}" aria-label="เพิ่มงาน ${date}">＋ เพิ่มงาน</button></div>`
-        );
-      }).join("") +
-      "</div></div>";
-  } else {
-    $("#content").innerHTML =
-      (workspaceUI.todayOnly
-        ? '<div class="today-panel">โฟกัสทีละงาน · ' +
-          list.filter((t) => t.status !== "done").length +
-          " งานที่ยังไม่เสร็จวันนี้</div>"
-        : "") +
-      '<div class="list">' +
-      (list.length
-        ? list
-            .map(
-              (t) =>
-                `<div class="row"><input type="checkbox" aria-label="ทำเครื่องหมายเสร็จ ${esc(t.title)}" data-check="${esc(t.id)}" ${t.status === "done" ? "checked" : ""}><div class="info"><strong style="${t.status === "done" ? "text-decoration:line-through;color:#9099a9" : ""}">${esc(t.title)}</strong><small>${fmt(parseDate(t.date), { day: "numeric", month: "short" })} · ${esc(t.start)}–${esc(t.end)} · ${esc(t.project || CATS[t.category].label)}${t.dueDate ? " · ส่ง " + esc(t.dueDate) : ""}${t.emailSource ? " · ✉ อีเมล" : ""}</small></div>${t.priority === "high" ? '<span class="badge">สำคัญ</span>' : ""}<button data-edit="${esc(t.id)}">แก้ไข</button></div>`,
-            )
-            .join("")
-        : '<div class="empty">ยังไม่มีงานในช่วงนี้<br><small>กด “เพิ่มงาน” เพื่อเริ่มวางแผน</small></div>') +
-      "</div>";
-  }
-  if (typeof renderPortfolio === "function") renderPortfolio();
+      (workspaceUI.todayOnly ? "" : weekStrip()) +
+      (list ||
+        '<div class="empty"><h2>ไม่พบงานที่ตรงกับตัวกรอง</h2><p>ลองเปลี่ยนคำค้น ประเภทงาน หรือสถานะ</p></div>');
+    renderRail();
+    const left = workspace.tasks.filter(
+      (t) => t.date === today && t.status !== "done",
+    ).length;
+    $("#todayCount").textContent = String(left);
+    $("#todayCount").hidden = !left;
+    renderPortfolio();
+  });
+}
+export function jumpToDay(date: string): void {
+  document
+    .getElementById("day-" + date)
+    ?.scrollIntoView({ behavior: "smooth", block: "start" });
 }

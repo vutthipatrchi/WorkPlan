@@ -1,40 +1,43 @@
 #notificationDialog {
-  width: min(620px, calc(100vw - 32px));
-  max-height: 85vh;
-  overflow-y: auto;
-  padding: 24px;
+  max-width: 620px;
+  padding: 0 24px 24px;
 }
 .notification-header {
+  position: sticky;
+  top: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-}
-.notification-header h2 {
-  margin: 0 0 16px;
-}
-#notificationCount {
-  background: #b54632;
-  color: white;
-  border-radius: 20px;
-  padding: 2px 7px;
-  font-size: 12px;
+  margin: 0 -24px 14px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
 }
 .notification-item {
-  border-bottom: 1px solid #deded8;
-  padding: 16px 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.notification-item.is-unread {
-  background: #f0f5f1;
-  border-left: 3px solid #386a51;
+.notification-item strong {
+  font-weight: 400;
 }
-.notification-item p {
-  margin: 6px 0;
+.notification-item.is-unread strong {
+  font-weight: 700;
+}
+.notification-item.is-unread strong::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--red);
 }
 .notification-item small,
 .notification-settings small {
-  color: #666;
+  color: var(--muted);
+  font-size: 13px;
 }
 .notification-actions {
   display: flex;
@@ -43,40 +46,37 @@
   margin-top: 10px;
 }
 .notification-actions button {
-  font-size: 12px;
+  min-height: 32px;
+  padding: 3px 10px;
+  font-size: 14px;
 }
 .notification-settings {
-  margin-top: 20px;
-  border-top: 1px solid #deded8;
-  padding-top: 16px;
+  margin-top: 18px;
 }
 .notification-settings summary {
-  cursor: pointer;
-  font-weight: 600;
+  color: var(--blue);
 }
 #notificationSettings {
   display: grid;
   gap: 14px;
-  margin: 18px 0;
+  padding: 16px 0;
 }
 #notificationSettings label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  margin: 0;
+  color: var(--ink);
 }
-#notificationSettings input[type="checkbox"] {
+#notificationSettings :is(select, input[type="time"]) {
   width: auto;
+  margin: 0;
 }
 .notification-times {
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
 }
-@media (max-width: 600px) {
-  .notification-bell-label {
-    display: none;
-  }
-  #notificationDialog {
-    padding: 16px;
-  }
+#notificationSettings .primary {
+  justify-self: start;
 }

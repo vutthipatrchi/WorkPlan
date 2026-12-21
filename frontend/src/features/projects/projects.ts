@@ -1,5 +1,6 @@
 import {
   workspace,
+  workspaceUI,
   save,
   emptyProject,
   projectTasks,
@@ -18,7 +19,7 @@ import {
   renderPortfolio,
   setProjectOptions,
   showPage,
-  openProjectDetail,
+  selectProject,
   buildCEOReport,
 } from "./projects-view";
 let editingProject: string | null = null,
@@ -66,7 +67,6 @@ export function initializeProjects(): void {
   $("#newFollowup").onclick = () => openFollowup();
   for (const id of [
     "projectSearch",
-    "projectStatusFilter",
     "followupProjectFilter",
     "followupStateFilter",
   ])
@@ -104,8 +104,8 @@ export function initializeProjects(): void {
       workspace.tasks = oldTasks;
       return;
     }
+    workspaceUI.selectedProject = item.id;
     render();
-    renderPortfolio();
     $("#projectDialog").close();
     toast("บันทึกโปรเจกต์แล้ว");
   };
@@ -142,7 +142,7 @@ export function initializeProjects(): void {
       workspace.followups = oldList;
       return;
     }
-    renderPortfolio();
+    render();
     $("#followupDialog").close();
     toast("บันทึกเรื่องติดตามแล้ว");
   };
@@ -177,8 +177,8 @@ export function initializeProjects(): void {
       } = old);
       return;
     }
+    $("#projectsPage").classList.remove("show-detail");
     render();
-    renderPortfolio();
     $("#projectDialog").close();
     toast("ลบโปรเจกต์แล้ว");
   };
@@ -192,40 +192,24 @@ export function initializeProjects(): void {
       workspace.followups = old;
       return;
     }
-    renderPortfolio();
+    render();
     $("#followupDialog").close();
   };
   document.addEventListener("click", (e) => {
-    const detail = eventElement(e).closest<HTMLElement>(
-        "[data-project-detail]",
-      ),
-      edit = eventElement(e).closest<HTMLElement>("[data-project-edit]"),
-      follow = eventElement(e).closest<HTMLElement>("[data-followup-edit]"),
-      task = eventElement(e).closest<HTMLElement>("[data-task-edit]"),
-      add = eventElement(e).closest<HTMLElement>("[data-add-task]"),
-      addFollow = eventElement(e).closest<HTMLElement>("[data-add-followup]");
-    if (detail) openProjectDetail(detail.dataset.projectDetail);
+    const target = eventElement(e),
+      detail = target.closest<HTMLElement>("[data-project-detail]"),
+      edit = target.closest<HTMLElement>("[data-project-edit]"),
+      follow = target.closest<HTMLElement>("[data-followup-edit]"),
+      add = target.closest<HTMLElement>("[data-add-task]"),
+      addFollow = target.closest<HTMLElement>("[data-add-followup]");
+    if (detail) selectProject(detail.dataset.projectDetail || "");
+    if (target.closest("[data-project-back]"))
+      $("#projectsPage").classList.remove("show-detail");
+    if (target.closest("[data-project-new]")) openProject();
     if (edit) openProject(edit.dataset.projectEdit);
-    if (follow) {
-      $("#projectDetailDialog").close();
-      openFollowup(follow.dataset.followupEdit);
-    }
-    if (task) {
-      $("#projectDetailDialog").close();
-      showPage("schedule");
-      openEditor(task.dataset.taskEdit);
-    }
-    if (add) {
-      const id = add.dataset.addTask;
-      $("#projectDetailDialog").close();
-      showPage("schedule");
-      openEditor();
-      $("#taskForm").elements.project.value = projectName(id);
-    }
-    if (addFollow) {
-      $("#projectDetailDialog").close();
-      openFollowup(null, addFollow.dataset.addFollowup);
-    }
+    if (follow) openFollowup(follow.dataset.followupEdit);
+    if (add) openEditor(null, { project: projectName(add.dataset.addTask) });
+    if (addFollow) openFollowup(null, addFollow.dataset.addFollowup);
   });
   $("#reportStart").value = localDate(monday(new Date()));
   $("#reportEnd").value = localDate(addDays(monday(new Date()), 6));

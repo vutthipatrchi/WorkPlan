@@ -53,25 +53,17 @@ interface Elements {
   "#fromEmail": HTMLButtonElement;
   "#newTask": HTMLButtonElement;
   "#offlineNotice": HTMLElement;
-  "#total": HTMLElement;
-  "#hours": HTMLElement;
-  "#completed": HTMLElement;
   "#period": HTMLElement;
   "#prev": HTMLButtonElement;
   "#next": HTMLButtonElement;
   "#goToday": HTMLButtonElement;
-  "#weekView": HTMLButtonElement;
-  "#listView": HTMLButtonElement;
   "#search": HTMLInputElement;
   "#categoryFilter": HTMLSelectElement;
   "#statusFilter": HTMLSelectElement;
   "#content": HTMLElement;
-  "#legend": HTMLElement;
   "#projectsPage": HTMLElement;
   "#newProject": HTMLButtonElement;
-  "#projectStats": HTMLElement;
   "#projectSearch": HTMLInputElement;
-  "#projectStatusFilter": HTMLSelectElement;
   "#projectCards": HTMLElement;
   "#followupsPage": HTMLElement;
   "#newFollowup": HTMLButtonElement;
@@ -125,8 +117,6 @@ interface Elements {
   "#followupForm": Form_followupForm;
   "#followupMessage": HTMLElement;
   "#deleteFollowup": HTMLButtonElement;
-  "#projectDetailDialog": HTMLDialogElement;
-  "#projectDetailContent": HTMLElement;
   "#aiBackdrop": HTMLButtonElement;
   "#aiPanel": HTMLElement;
   "#closeAI": HTMLButtonElement;
@@ -175,9 +165,14 @@ export function formValues(form: HTMLFormElement): Record<string, string> {
   );
 }
 export function eventElement(event: Event): HTMLElement {
-  if (!(event.target instanceof HTMLElement))
-    throw new Error("Invalid event target");
-  return event.target;
+  const target = event.target;
+  if (target instanceof HTMLElement) return target;
+  // Clicks can land on an SVG icon inside a button.
+  const parent =
+    target instanceof Element
+      ? target.closest<HTMLElement>("button, summary")
+      : null;
+  return parent || document.body;
 }
 export function esc(value: unknown): string {
   const chars: Record<string, string> = {
@@ -191,3 +186,24 @@ export function esc(value: unknown): string {
 }
 export const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+/** Re-rendering replaces nodes; put keyboard focus back on the same control. */
+export function keepFocus(update: () => void): void {
+  const active = document.activeElement;
+  const key =
+    active instanceof HTMLElement
+      ? ["check", "edit", "projectDetail", "jump"].find(
+          (k) => active.dataset[k],
+        )
+      : undefined;
+  const value = key && (active as HTMLElement).dataset[key];
+  update();
+  if (!key || active?.isConnected) return;
+  const attr = key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      `.app-page:not([hidden]) [data-${attr}]`,
+    ),
+  ]
+    .find((el) => el.dataset[key] === value)
+    ?.focus({ preventScroll: true });
+}

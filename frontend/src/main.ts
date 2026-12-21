@@ -3,6 +3,7 @@ import { initializeNotifications } from "./features/notifications/notifications"
 import { initializeWorkspace, save } from "./state/workspace";
 import { initializePlanner } from "./features/planner/planner";
 import { render } from "./features/planner/planner-view";
+import { showPage } from "./features/projects/projects-view";
 import { initializeProjects } from "./features/projects/projects";
 import { initializeEmail } from "./features/email/email";
 import { initializeAssistant } from "./features/assistant/assistant";
@@ -18,6 +19,7 @@ async function start(): Promise<void> {
   initializeLine();
   initializeAssistant();
   render();
+  showPage("projects");
   save();
   initializePwa();
   initializeNotifications();

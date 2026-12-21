@@ -41,7 +41,7 @@ See [project structure](docs/STRUCTURE.md) for the full tree and where to make c
 
 ## Styling
 
-Use Tailwind utilities in HTML and feature templates. `frontend/src/styles/app.css` is the stylesheet entry; existing styles live in the `legacy` cascade layer below utilities. Preflight is intentionally disabled during migration. All 20 static inline style attributes in the page have been replaced with utilities; feature CSS and dynamic styles remain. See [structure guide](docs/STRUCTURE.md) for examples.
+`frontend/src/styles/app.css` is the stylesheet entry. `base.css` holds the colour tokens, controls and dialogs; `shell.css` holds the top bar and page frames; each feature keeps its own CSS. All of it sits in the `app` cascade layer, below Tailwind utilities, and Preflight stays off. Two rules keep the interface consistent: blue marks what can be pressed, red marks what is blocked or late. See [structure guide](docs/STRUCTURE.md) for examples.
 
 ## Module architecture
 

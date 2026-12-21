@@ -1,14 +1,13 @@
-/* Keep existing browser defaults while feature styles migrate incrementally.
-   Preflight is intentionally omitted to avoid resetting existing forms/dialogs. */
-@layer theme, legacy, utilities;
+/* Preflight is intentionally omitted: base.css sets the form and dialog defaults. */
+@layer theme, app, utilities;
 @import "tailwindcss/theme.css" layer(theme);
-@import "../features/line/line.css" layer(legacy);
-@import "./base.css" layer(legacy);
-@import "../features/planner/planner.css" layer(legacy);
-@import "../features/projects/projects.css" layer(legacy);
-@import "../features/assistant/assistant.css" layer(legacy);
-@import "./workspace.css" layer(legacy);
-@import "../features/notifications/notifications.css" layer(legacy);
+@import "./base.css" layer(app);
+@import "./shell.css" layer(app);
+@import "../features/planner/planner.css" layer(app);
+@import "../features/projects/projects.css" layer(app);
+@import "../features/line/line.css" layer(app);
+@import "../features/notifications/notifications.css" layer(app);
+@import "../features/assistant/assistant.css" layer(app);
 @import "tailwindcss/utilities.css" layer(utilities);
 
 /* Explicit paths work with the backend's Vite middleware and production builds. */

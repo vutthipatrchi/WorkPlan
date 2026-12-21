@@ -21,3 +21,24 @@ export function validISODate(s: unknown): s is string {
     localDate(parseDate(s)) === s
   );
 }
+/** "ศ. 25 ธ.ค." */
+export const shortDay = (iso: string): string =>
+  fmt(parseDate(iso), { weekday: "short", day: "numeric", month: "short" });
+export const daysFromToday = (iso: string): number =>
+  Math.round(
+    (parseDate(iso).getTime() - parseDate(localDate(new Date())).getTime()) /
+      864e5,
+  );
+export function relativeDay(iso: string): string {
+  const n = daysFromToday(iso);
+  if (n === 0) return "วันนี้";
+  if (n === 1) return "พรุ่งนี้";
+  return n > 0 ? `อีก ${n} วัน` : `เลยมา ${-n} วัน`;
+}
+/** Deadline wording: names the day when it is near, counts days once it is late. */
+export function dueText(iso: string, done = false, verb = "ส่ง"): string {
+  const n = daysFromToday(iso);
+  if (!done && n < 0) return `เลยกำหนด ${-n} วัน`;
+  if (!done && (n === 0 || n === 1)) return verb + relativeDay(iso);
+  return `${verb} ${shortDay(iso)}`;
+}

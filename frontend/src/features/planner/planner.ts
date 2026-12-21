@@ -13,11 +13,14 @@ import {
   validPortfolioBackup,
 } from "../../utils/validation";
 import { toast } from "../../components/toast";
-import type { EmailSource } from "../../types/workspace";
-import { render } from "./planner-view";
+import type { EmailSource, Task } from "../../types/workspace";
+import { render, jumpToDay } from "./planner-view";
 import { renderPortfolio } from "../projects/projects-view";
 let editing: string | null = null;
-export function openEditor(id?: string | null, date?: string) {
+export function openEditor(
+  id?: string | null,
+  preset: Partial<Pick<Task, "date" | "start" | "end" | "project">> = {},
+) {
   const t = workspace.tasks.find((t) => t.id === id);
   editing = t?.id || null;
   $("#taskForm").reset();
@@ -25,12 +28,13 @@ export function openEditor(id?: string | null, date?: string) {
   $("#modalTitle").textContent = t ? "แก้ไขงาน" : "เพิ่มงานใหม่";
   $("#delete").hidden = !t;
   const data = t || {
-    date: date || localDate(new Date()),
+    date: localDate(new Date()),
     start: "09:00",
     end: "10:00",
     category: "requirement",
     status: "todo",
     priority: "normal",
+    ...preset,
   };
   fillForm($("#taskForm"), data);
   showEmailOrigin(t?.emailSource);
@@ -66,14 +70,16 @@ function changeWeek(n: number) {
   render();
 }
 export function initializePlanner(): void {
-  for (const [k, c] of Object.entries(CATS)) {
+  for (const [k, c] of Object.entries(CATS))
     for (const s of [$("#categoryFilter"), $("#taskForm").elements.category])
       s.add(new Option(c.label, k));
-    $("#legend").innerHTML +=
-      `<span><i class="dot" style="background:${c.color}"></i>${c.label}</span>`;
-  }
-  $("#newTask").onclick = () =>
-    openEditor(null, workspaceUI.todayOnly ? localDate(new Date()) : undefined);
+  $("#newTask").onclick = () => {
+    // On the project page, a new task belongs to the project being viewed.
+    const project =
+      workspaceUI.currentPage === "projects" &&
+      workspace.projects.find((p) => p.id === workspaceUI.selectedProject);
+    openEditor(null, project ? { project: project.name } : {});
+  };
   for (const id of ["close", "cancel"])
     $("#" + id).onclick = () => $("#editor").close();
   $("#editor").addEventListener("click", (e) => {
@@ -154,12 +160,18 @@ export function initializePlanner(): void {
       if (ok) toast("ลบงานแล้ว");
     }
   };
-  $("#content").onclick = (e) => {
-    const edit = eventElement(e).closest<HTMLElement>("[data-edit]"),
-      add = eventElement(e).closest<HTMLElement>("[data-date]"),
-      check = eventElement(e).closest<HTMLInputElement>("[data-check]");
+  document.addEventListener("click", (e) => {
+    const target = eventElement(e),
+      edit = target.closest<HTMLElement>("[data-edit]"),
+      add = target.closest<HTMLElement>("[data-add]"),
+      jump = target.closest<HTMLElement>("[data-jump]"),
+      check = target.closest<HTMLInputElement>("[data-check]");
     if (edit) openEditor(edit.dataset.edit);
-    if (add) openEditor(null, add.dataset.date);
+    if (jump) jumpToDay(jump.dataset.jump || "");
+    if (add) {
+      const { add: date, start, end } = add.dataset;
+      openEditor(null, { date, ...(start && end ? { start, end } : {}) });
+    }
     if (check) {
       const t = workspace.tasks.find((t) => t.id === check.dataset.check);
       if (!t) return;
@@ -168,20 +180,11 @@ export function initializePlanner(): void {
       save();
       render();
     }
-  };
+  });
   $("#prev").onclick = () => changeWeek(-1);
   $("#next").onclick = () => changeWeek(1);
   $("#goToday").onclick = () => {
     workspaceUI.anchor = monday(new Date());
-    render();
-  };
-  $("#weekView").onclick = () => {
-    workspaceUI.mode = "week";
-    workspaceUI.todayOnly = false;
-    render();
-  };
-  $("#listView").onclick = () => {
-    workspaceUI.mode = "list";
     render();
   };
   document.querySelectorAll<HTMLElement>("[data-nav]").forEach(
@@ -189,7 +192,6 @@ export function initializePlanner(): void {
       (b.onclick = () => {
         workspaceUI.todayOnly = b.dataset.nav === "today";
         workspaceUI.anchor = monday(new Date());
-        if (!workspaceUI.todayOnly) workspaceUI.mode = "week";
         render();
       }),
   );
@@ -219,6 +221,15 @@ export function initializePlanner(): void {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   $("#import").onclick = () => $("#file").click();
+  const menu = $("#moreMenu");
+  document.addEventListener("click", (e) => {
+    const target = eventElement(e);
+    if (!menu.contains(target) || target.closest("button"))
+      menu.removeAttribute("open");
+  });
+  menu.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") menu.removeAttribute("open");
+  });
   $("#file").onchange = async () => {
     const file = $("#file").files?.[0];
     if (!file) return;

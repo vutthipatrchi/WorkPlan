@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="description" content="วางแผนตารางงาน BA ส่วนตัว" />
-    <meta name="theme-color" content="#f5f5f2" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="BA Dayplan" />
@@ -15,224 +15,151 @@
     <link rel="stylesheet" href="/src/styles/app.css" />
   </head>
   <body>
-    <aside>
-      <div class="brand">
-        <b
-          ><svg
+    <header class="topbar">
+      <div class="brand">BA Dayplan</div>
+      <nav class="tabs" aria-label="เมนูหลัก">
+        <button class="nav" data-page="projects">โปรเจกต์</button>
+        <button class="nav" data-nav="today">
+          วันนี้ <span class="count" id="todayCount" hidden></span>
+        </button>
+        <button class="nav" data-nav="week">ตารางงาน</button>
+        <button class="nav" data-page="followups">
+          เรื่องที่รอ <span class="count" id="followupCount" hidden></span>
+        </button>
+        <button class="nav" data-page="line">งานจาก LINE</button>
+        <button class="nav" data-page="report">อัปเดต CEO</button>
+      </nav>
+      <div class="topbar-actions">
+        <button
+          id="fromEmail"
+          class="quiet"
+          title="สร้างงานจากอีเมล"
+          aria-label="สร้างงานจากอีเมล"
+        >
+          <svg
             class="ui-icon"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.6"
+            stroke-width="1.8"
             stroke-linecap="round"
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <rect x="3" y="5" width="18" height="16" rx="2" />
-            <path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2" /></svg
-        ></b>
-        BA Dayplan
-      </div>
-      <div class="eyebrow">BUSINESS TECHNOLOGIES</div>
-      <button class="nav active" data-nav="week">
-        <svg
-          class="ui-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
+            <rect x="3" y="5" width="18" height="14" rx="1.5" />
+            <path d="m4 7 8 6 8-6" /></svg
+          ><span class="wide-label">จากอีเมล</span>
+        </button>
+        <button
+          type="button"
+          class="quiet ai-open-button"
+          title="ผู้ช่วยวิเคราะห์"
+          aria-label="ผู้ช่วยวิเคราะห์"
         >
-          <rect x="3" y="5" width="18" height="16" rx="2" />
-          <path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2" /></svg
-        ><span>ตารางงาน</span></button
-      ><button class="nav" data-nav="today">
-        <svg
-          class="ui-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 7v5l3 2" /></svg
-        ><span>งานวันนี้</span></button
-      ><button class="nav" data-page="projects">
-        <svg
-          class="ui-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9H3Z" /></svg
-        ><span>โปรเจกต์</span></button
-      ><button class="nav" data-page="followups">
-        <svg
-          class="ui-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M8 4H5v16h14V4h-3M9 3h6v4H9ZM8 12h8M8 16h5" /></svg
-        ><span>รอคำตอบ / ตัดสินใจ</span></button
-      ><button class="nav" data-page="report">
-        <svg
-          class="ui-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M5 3h10l4 4v14H5ZM14 3v5h5M9 12h6M9 16h6" /></svg
-        ><span>อัปเดต CEO</span></button
-      ><button class="nav" data-page="line"><span>งานจาก LINE</span></button
-      ><button class="nav ai-open-button">
-        <svg
-          class="ui-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M4 4h16v12H9l-5 4ZM8 8h8M8 12h5" /></svg
-        ><span>ผู้ช่วยวิเคราะห์</span>
-      </button>
-      <div class="aside-bottom">
-        <strong class="text-[#546885]">พื้นที่ทำงานส่วนตัว</strong
-        ><br />บันทึกงานและติดตามโปรเจกต์<br />สำรองข้อมูลได้จากเมนูด้านล่าง
-      </div>
-    </aside>
-    <main>
-      <div class="top">
+          <svg
+            class="ui-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 5h16v11H11l-5 4v-4H4z" />
+            <path d="M8 10.5h8" /></svg
+          ><span class="wide-label">ผู้ช่วย</span>
+        </button>
         <button
           id="notificationBell"
+          class="quiet"
           type="button"
           aria-label="การแจ้งเตือน"
+          title="การแจ้งเตือน"
           aria-haspopup="dialog"
         >
-          🔔 <span class="notification-bell-label">การแจ้งเตือน</span>
-          <span id="notificationCount" hidden>0</span>
+          <svg
+            class="ui-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+            <path d="M10 21h4" /></svg
+          ><span id="notificationCount" hidden>0</span>
         </button>
-        <span class="top-label"
-          >พื้นที่ทำงานส่วนตัว &nbsp; / &nbsp; ตารางงาน BA
-          <span class="focus-label">บนเครื่องนี้</span></span
-        >
-        <div class="flex items-center gap-3">
-          <button class="ai-open-button" type="button">ผู้ช่วยวิเคราะห์</button
-          ><button type="button" class="install-app">↓ ติดตั้งแอป</button
-          ><span class="avatar">BA</span>
-        </div>
+        <details class="more-menu" id="moreMenu">
+          <summary aria-label="เมนูเพิ่มเติม" title="เมนูเพิ่มเติม">
+            <svg
+              class="ui-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </summary>
+          <div class="more-panel">
+            <button type="button" id="export">ส่งออกข้อมูลสำรอง</button>
+            <button type="button" id="import">นำเข้าข้อมูล</button>
+            <button type="button" class="install-app">ติดตั้งเป็นแอป</button>
+            <p>
+              บันทึกอัตโนมัติในเบราว์เซอร์นี้ ยังไม่ซิงก์ข้ามอุปกรณ์
+              ข้อมูลผูกกับที่อยู่ 127.0.0.1:4777
+            </p>
+            <p>
+              ย้ายข้อมูลจาก BA Dayplan เดิม: ส่งออกจากเว็บเดิม
+              แล้วกดนำเข้าข้อมูลที่นี่ บทสนทนา AI เดิมใน ChatGPT
+              ไม่ถูกนำเข้ามาด้วย
+            </p>
+          </div>
+        </details>
+        <button class="primary" id="newTask">เพิ่มงาน</button>
       </div>
-      <div id="schedulePage">
-        <div class="heading">
+    </header>
+    <main>
+      <div id="offlineNotice" role="status" hidden>
+        กำลังใช้งานออฟไลน์ จัดตารางและบันทึกงานในอุปกรณ์นี้ได้
+      </div>
+      <section id="projectsPage" class="app-page split">
+        <div class="split-list">
+          <div class="split-head">
+            <h1>โปรเจกต์</h1>
+            <button id="newProject">เปิดโปรเจกต์</button>
+          </div>
+          <input
+            id="projectSearch"
+            type="search"
+            placeholder="ค้นหาโปรเจกต์หรือผู้เกี่ยวข้อง"
+            aria-label="ค้นหาโปรเจกต์"
+          />
+          <div id="projectCards"></div>
+        </div>
+        <div class="split-detail" id="projectDetail"></div>
+      </section>
+      <section id="schedulePage" class="app-page" hidden>
+        <div class="page-heading">
           <div>
-            <div class="eyebrow">ตารางงาน</div>
-            <h1>แผนงานประจำสัปดาห์</h1>
-            <p>ดูงานที่ต้องทำ จัดเวลา และติดตามกำหนดส่ง</p>
+            <h1 id="period"></h1>
+            <p id="periodSummary"></p>
           </div>
-          <div class="flex gap-2 flex-wrap justify-end">
-            <button id="fromEmail">✉ สร้างจากอีเมล</button
-            ><button class="primary" id="newTask">＋ เพิ่มงาน</button>
-          </div>
-        </div>
-        <div
-          class="mt-[15px] px-[14px] py-2.5 bg-[#fff4df] rounded-lg text-[#866320] text-[12px]"
-          id="offlineNotice"
-          role="status"
-          hidden
-        >
-          กำลังใช้งานออฟไลน์ · จัดตารางและบันทึกงานในอุปกรณ์นี้ได้
-        </div>
-        <section class="stats">
-          <div class="stat">
-            <div><span>งานในสัปดาห์นี้</span><strong id="total">0</strong></div>
-            <i
-              ><svg
-                class="ui-icon"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="3" y="5" width="18" height="16" rx="2" />
-                <path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2" /></svg
-            ></i>
-          </div>
-          <div class="stat">
-            <div>
-              <span>เวลาที่วางแผนไว้</span
-              ><strong id="hours">0 <small>ชม.</small></strong>
+          <div class="page-tools">
+            <div class="stepper" id="weekStepper">
+              <button id="prev" aria-label="สัปดาห์ก่อน">‹</button
+              ><button id="goToday">สัปดาห์นี้</button
+              ><button id="next" aria-label="สัปดาห์ถัดไป">›</button>
             </div>
-            <i
-              ><svg
-                class="ui-icon"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 7v5l3 2" /></svg
-            ></i>
-          </div>
-          <div class="stat">
-            <div>
-              <span>ทำเสร็จแล้ว</span><strong id="completed">0/0</strong>
-            </div>
-            <i
-              ><svg
-                class="ui-icon"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m5 12 4 4L19 6" /></svg
-            ></i>
-          </div>
-        </section>
-        <section class="workspace">
-          <div class="toolbar">
-            <div class="period" id="period"></div>
-            <button id="prev" aria-label="สัปดาห์ก่อน">‹</button
-            ><button id="next" aria-label="สัปดาห์ถัดไป">›</button
-            ><button id="goToday">วันนี้</button>
-            <div class="switch">
-              <button class="selected" id="weekView">สัปดาห์</button
-              ><button id="listView">รายการ</button>
-            </div>
-          </div>
-          <div class="filters">
             <input
               id="search"
+              type="search"
               aria-label="ค้นหางาน"
               placeholder="ค้นหางานหรือโปรเจกต์"
             /><select id="categoryFilter" aria-label="กรองประเภทงาน">
@@ -243,124 +170,42 @@
               <option value="done">เสร็จแล้ว</option>
             </select>
           </div>
+        </div>
+        <div class="agenda-layout">
           <div id="content"></div>
-          <div class="legend" id="legend"></div>
-        </section>
-      </div>
-      <section id="projectsPage" class="app-page" hidden>
-        <div class="page-heading">
-          <div>
-            <div class="eyebrow">ภาพรวมโปรเจกต์</div>
-            <h1>โปรเจกต์</h1>
-            <p>ติดตามเป้าหมาย ความคืบหน้า และงานที่ต้องส่งมอบ</p>
-          </div>
-          <button class="primary" id="newProject">＋ เปิดโปรเจกต์</button>
+          <aside id="agendaRail" aria-label="สิ่งที่ใกล้ถึงกำหนด"></aside>
         </div>
-        <div class="portfolio-stats" id="projectStats"></div>
-        <div class="page-tools">
-          <input
-            id="projectSearch"
-            placeholder="ค้นหาโปรเจกต์หรือผู้เกี่ยวข้อง"
-            aria-label="ค้นหาโปรเจกต์"
-          /><select id="projectStatusFilter" aria-label="สถานะโปรเจกต์">
-            <option value="">ทุกสถานะ</option>
-            <option value="intake">รอทำโจทย์ให้ชัด</option>
-            <option value="active">กำลังดำเนินการ</option>
-            <option value="blocked">ติดขัด</option>
-            <option value="done">เสร็จแล้ว</option>
-            <option value="paused">พักไว้</option>
-          </select>
-        </div>
-        <div class="project-grid" id="projectCards"></div>
       </section>
       <section id="followupsPage" class="app-page" hidden>
         <div class="page-heading">
           <div>
-            <div class="eyebrow">การติดตามงาน</div>
-            <h1>รอคำตอบ / ตัดสินใจ</h1>
-            <p>เห็นว่าเรื่องไหนรอใคร และควรติดตามเมื่อไร</p>
+            <h1>เรื่องที่รอ</h1>
+            <p>รอคำตอบหรือการตัดสินใจจากใคร และควรตามเมื่อไร</p>
           </div>
-          <button class="primary" id="newFollowup">＋ เพิ่มเรื่องติดตาม</button>
-        </div>
-        <div class="page-tools">
-          <select
-            id="followupProjectFilter"
-            aria-label="กรองตามโปรเจกต์"
-          ></select
-          ><select id="followupStateFilter" aria-label="กรองเรื่องติดตาม">
-            <option value="open">เรื่องที่ยังเปิดอยู่</option>
-            <option value="resolved">ปิดเรื่องแล้ว</option>
-            <option value="all">ทั้งหมด</option>
-          </select>
+          <div class="page-tools">
+            <select
+              id="followupProjectFilter"
+              aria-label="กรองตามโปรเจกต์"
+            ></select
+            ><select id="followupStateFilter" aria-label="กรองเรื่องติดตาม">
+              <option value="open">ยังเปิดอยู่</option>
+              <option value="resolved">ปิดเรื่องแล้ว</option>
+              <option value="all">ทั้งหมด</option></select
+            ><button id="newFollowup">เพิ่มเรื่องที่รอ</button>
+          </div>
         </div>
         <div id="followupCards"></div>
       </section>
-      <section id="reportPage" class="app-page" hidden>
+      <section id="linePage" class="app-page" hidden>
         <div class="page-heading">
           <div>
-            <div class="eyebrow">รายงานความคืบหน้า</div>
-            <h1>สรุปอัปเดต CEO</h1>
-            <p>สร้างร่างจากข้อมูลที่บันทึก แล้วตรวจแก้ก่อนนำไปใช้</p>
-          </div>
-        </div>
-        <div class="panel">
-          <div class="report-controls">
-            <label>ตั้งแต่วันที่<input type="date" id="reportStart" /></label
-            ><label>ถึงวันที่<input type="date" id="reportEnd" /></label
-            ><label>โปรเจกต์<select id="reportProject"></select></label
-            ><button class="primary" id="generateReport">สร้างร่างสรุป</button>
-          </div>
-          <p class="help">
-            ดึงงานที่เสร็จ งานในตารางสัปดาห์ถัดไป เรื่องที่ยังรอ
-            และผลลัพธ์ที่คุณกรอก ไม่มีการส่งข้อความอัตโนมัติ
-          </p>
-          <label
-            >ร่างสรุปที่แก้ไขได้<textarea
-              class="min-h-[420px]"
-              id="reportText"
-              placeholder="เลือกช่วงเวลา แล้วกดสร้างร่างสรุป"
-            ></textarea>
-          </label>
-          <div class="actions">
-            <button id="downloadReport">ดาวน์โหลด .txt</button
-            ><button id="copyReport" class="primary">คัดลอกข้อความ</button>
-          </div>
-          <p class="help">
-            ข้อความที่แก้ในช่องนี้ยังไม่บันทึกอัตโนมัติ
-            กรุณาคัดลอกหรือดาวน์โหลดเก็บไว้
-          </p>
-        </div>
-      </section>
-      <details class="local-help">
-        <summary>เวอร์ชันบนเครื่อง · วิธีนำข้อมูลงานเดิมมาใช้</summary>
-        <p>
-          เปิดเว็บ BA Dayplan เดิม → ส่งออกข้อมูล →
-          กลับมาหน้านี้แล้วกดนำเข้าข้อมูล ข้อมูลผูกกับเบราว์เซอร์และที่อยู่
-          127.0.0.1:4777 นี้ บทสนทนา AI เดิมใน ChatGPT ไม่ถูกนำเข้ามาอัตโนมัติ
-        </p>
-      </details>
-      <div class="footer">
-        <span
-          ><button type="button" class="textbtn install-app">
-            ↓ ติดตั้งเป็นแอป
-          </button>
-          &nbsp; · &nbsp; บันทึกอัตโนมัติในเบราว์เซอร์นี้ ·
-          ยังไม่ซิงก์ข้ามอุปกรณ์</span
-        ><span
-          ><button class="textbtn" id="export">ส่งออกข้อมูล</button> &nbsp; ·
-          &nbsp; <button class="textbtn" id="import">นำเข้าข้อมูล</button></span
-        >
-      </div>
-
-      <section id="linePage" class="app-page" hidden>
-        <header>
-          <div>
             <h1>งานจาก LINE</h1>
-            <p>สรุปบทสนทนาเป็นร่างงาน แล้วตรวจสอบก่อนเพิ่มลงตาราง</p>
+            <p id="lineConnection" role="status">กำลังตรวจการเชื่อมต่อ…</p>
           </div>
-          <button id="lineRefresh">รีเฟรช</button>
-        </header>
-        <p id="lineConnection" role="status">กำลังตรวจการเชื่อมต่อ…</p>
+          <div class="page-tools">
+            <button id="lineRefresh">รีเฟรช</button>
+          </div>
+        </div>
         <p id="lineMessage" role="status" aria-live="polite"></p>
         <details id="lineSettings" class="line-settings-panel">
           <summary>ตั้งค่า LINE · กลุ่มและเวลาสรุป</summary>
@@ -427,6 +272,40 @@
           <span id="linePendingCount" role="status"></span>
         </div>
         <div id="lineSummaries"></div>
+      </section>
+      <section id="reportPage" class="app-page" hidden>
+        <div class="page-heading">
+          <div>
+            <h1>อัปเดต CEO</h1>
+            <p>สร้างร่างจากข้อมูลที่บันทึกไว้ แล้วตรวจแก้ก่อนนำไปใช้</p>
+          </div>
+        </div>
+        <div class="report-layout">
+          <div class="report-controls">
+            <label>ตั้งแต่วันที่<input type="date" id="reportStart" /></label
+            ><label>ถึงวันที่<input type="date" id="reportEnd" /></label
+            ><label>โปรเจกต์<select id="reportProject"></select></label
+            ><button class="primary" id="generateReport">สร้างร่างสรุป</button>
+            <p>
+              ดึงงานที่เสร็จ แผน 7 วันถัดไป เรื่องที่ยังรอ และผลลัพธ์ที่คุณกรอก
+              ไม่มีการส่งข้อความอัตโนมัติ
+            </p>
+          </div>
+          <div class="report-draft">
+            <label for="reportText">ร่างสรุป แก้ไขได้</label>
+            <textarea
+              id="reportText"
+              placeholder="เลือกช่วงเวลา แล้วกดสร้างร่างสรุป"
+            ></textarea>
+            <div class="report-actions">
+              <p>
+                ข้อความที่แก้ในช่องนี้ไม่ถูกบันทึก คัดลอกหรือดาวน์โหลดเก็บไว้
+              </p>
+              <button id="downloadReport">ดาวน์โหลด .txt</button
+              ><button id="copyReport">คัดลอกข้อความ</button>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
     <dialog id="notificationDialog" aria-labelledby="notificationTitle">
@@ -576,16 +455,16 @@
         </div>
         <label
           >วันครบกำหนดส่ง
-          <span class="text-[#97a0b2]">(แยกจากวันที่ลงมือทำ)</span
+          <span class="text-(--muted)">(แยกจากวันที่ลงมือทำ)</span
           ><input name="dueDate" type="date"
         /></label>
         <details
-          class="bg-[#f5f7fc] p-3 rounded-[9px] mb-[15px]"
+          class="bg-(--wash) p-3 rounded-[4px] mb-[15px]"
           id="emailOrigin"
           hidden
         >
-          <summary>✉ อีเมลต้นทาง</summary>
-          <div class="text-[12px] leading-[1.8]" id="emailOriginContent"></div>
+          <summary>อีเมลต้นทาง</summary>
+          <div class="text-[13px] leading-[1.8]" id="emailOriginContent"></div>
         </details>
         <label
           >บันทึกเพิ่มเติม<textarea
@@ -618,7 +497,7 @@
       </div>
       <div class="px-[25px] pt-[15px] pb-[25px] leading-[1.9]">
         <p id="installInstructions"></p>
-        <p class="text-[12px]">
+        <p class="text-[13px]">
           ติดตั้งจากเบราว์เซอร์ที่ใช้จัดตารางนี้ เพื่อใช้ข้อมูลเดิมต่อได้
           ข้อมูลยังบันทึกในอุปกรณ์นี้และไม่ซิงก์ข้ามเครื่อง
         </p>
@@ -627,16 +506,16 @@
     </dialog>
     <dialog class="max-w-[820px]" id="emailDialog">
       <div class="modalhead">
-        <h2>✉ สร้างงานจากอีเมล</h2>
+        <h2>สร้างงานจากอีเมล</h2>
         <button type="button" class="close" id="closeEmail" aria-label="ปิด">
           ×
         </button>
       </div>
       <div class="px-[25px] pt-2.5 pb-[25px]">
-        <p class="text-[12px]">
+        <p class="text-[13px]">
           วางข้อความ → แยกเป็นร่างงาน → ตรวจและเลือกเวลาทำ → บันทึกลงตาราง
         </p>
-        <p class="text-[11px]">
+        <p class="text-[13px]">
           แยกเบื้องต้นจากหัวข้อและรายการข้อความ ไม่ใช่ AI ·
           ข้อความอยู่ในเบราว์เซอร์นี้ ไม่เชื่อมกล่องอีเมล
         </p>
@@ -685,9 +564,9 @@
         <div id="draftArea" hidden>
           <div class="flex justify-between items-center mx-0 my-[18px]">
             <strong id="draftCount"></strong
-            ><button id="addEmailDraft">＋ เพิ่มร่างเอง</button>
+            ><button id="addEmailDraft">เพิ่มร่างเอง</button>
           </div>
-          <p class="text-[12px]">
+          <p class="text-[13px]">
             ตรวจชื่องานและประเภท แล้วเลือกวันที่และเวลาที่จะทำสำหรับแต่ละงาน
             วันครบกำหนดเว้นว่างได้หากยังไม่ทราบ
           </p>
@@ -870,20 +749,10 @@
         </div>
       </form>
     </dialog>
-    <dialog id="projectDetailDialog" class="wide-dialog">
-      <div class="modalhead">
-        <h2 id="projectDetailTitle"></h2>
-        <button class="close" data-close="projectDetailDialog" aria-label="ปิด">
-          ×
-        </button>
-      </div>
-      <div class="px-[25px] pt-5 pb-[25px]" id="projectDetailContent"></div>
-    </dialog>
     <button id="aiBackdrop" hidden aria-label="ปิดผู้ช่วย AI"></button>
     <section id="aiPanel" role="region" aria-label="ผู้ช่วย AI" hidden>
       <div class="ai-header">
         <div>
-          <span class="ai-kicker">วิเคราะห์งาน</span>
           <h2>ผู้ช่วยวิเคราะห์</h2>
         </div>
         <button id="closeAI" class="close" aria-label="ปิดผู้ช่วย AI">×</button>

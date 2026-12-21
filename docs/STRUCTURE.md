@@ -14,10 +14,11 @@ frontend/
     │   ├── planner/
     │   │   ├── planner.ts         ฟอร์ม เหตุการณ์ และนำเข้า–ส่งออก
     │   │   ├── planner-view.ts    แสดงตารางและรายการงาน
+    │   │   ├── task-row.ts        แถวงานที่ใช้ร่วมกันในตารางและโปรเจกต์
     │   │   └── planner.css
     │   ├── projects/
     │   │   ├── projects.ts        โปรเจกต์และเรื่องติดตาม
-    │   │   ├── projects-view.ts   การ์ด รายละเอียด และรายงาน
+    │   │   ├── projects-view.ts   รายชื่อ รายละเอียด เรื่องที่รอ และรายงาน
     │   │   └── projects.css
     │   ├── assistant/
     │   │   ├── assistant.ts       แชตและตรวจร่างงานจาก AI
@@ -63,9 +64,11 @@ state/workspace.ts มี workspace สำหรับ tasks/projects/followups/
 
 ## Tailwind และ CSS
 
-styles/app.css เป็นจุดรวม CSS โดยเรียง theme → CSS เดิมใน layer legacy → utilities ชื่อ layer legacy หมายถึง CSS เดิมที่ยังใช้ร่วมกับ Tailwind ไม่ใช่สคริปต์เก่า
+styles/app.css เป็นจุดรวม CSS โดยเรียง theme → สไตล์ของแอปใน layer app → utilities
 
-ยังไม่เปิด Preflight เพื่อรักษาค่าเริ่มต้นของฟอร์มและ dialog เดิม CSS เฉพาะฟีเจอร์อยู่ข้างโค้ดฟีเจอร์ ส่วน base.css และ workspace.css เก็บสไตล์ร่วม; dark.css ยังเก็บไว้แต่ไม่ได้โหลด
+ไม่เปิด Preflight เพราะ base.css กำหนดค่าเริ่มต้นของฟอร์มและ dialog เอง base.css เก็บตัวแปรสี ปุ่ม ฟอร์ม และ dialog ส่วน shell.css เก็บแถบบนและโครงหน้า CSS เฉพาะฟีเจอร์อยู่ข้างโค้ดฟีเจอร์
+
+หลักการใช้สี: สีน้ำเงินใช้กับจุดที่กดได้ สีแดงใช้กับเรื่องที่ติดขัดหรือเลยกำหนด นอกนั้นใช้ดำและเทา
 
 ตัวอย่าง `class="flex items-center gap-3"` ใช้เรียงแนวนอน จัดกึ่งกลางแนวตั้ง และเว้นช่องว่าง เขียนชื่อคลาสให้ครบในซอร์ส เช่น `done ? 'text-green-700' : 'text-gray-700'` แทนการประกอบชื่อคลาสจากข้อความย่อย เพื่อให้ Tailwind ตรวจพบ
 

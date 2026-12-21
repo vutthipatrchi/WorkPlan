@@ -11,6 +11,7 @@ import type {
   Category,
 } from "../../types/workspace";
 import { render } from "../planner/planner-view";
+import { showPage } from "../projects/projects-view";
 function emailCategory(text: string): Category {
   if (/\bUAT\b|ทดสอบ|test scenario/i.test(text)) return "uat";
   if (/ประชุม|สัมภาษณ์|นัด|meeting|interview|kick.?off/i.test(text))
@@ -293,6 +294,7 @@ export function initializeEmail(): void {
     $("#categoryFilter").value = "";
     $("#statusFilter").value = "";
     render();
+    showPage("schedule");
     dialog.close();
     $("#emailInputForm").reset();
     invalidate();
