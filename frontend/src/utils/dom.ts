@@ -7,7 +7,7 @@ type Form_taskForm = HTMLFormElement & {
     start: HTMLInputElement;
     end: HTMLInputElement;
     priority: HTMLSelectElement;
-    status: HTMLSelectElement;
+    status: RadioNodeList;
     dueDate: HTMLInputElement;
     notes: HTMLTextAreaElement;
   };
@@ -83,6 +83,18 @@ interface Elements {
   "#editor": HTMLDialogElement;
   "#close": HTMLButtonElement;
   "#taskForm": Form_taskForm;
+  "#editorMeta": HTMLElement;
+  "#statusField": HTMLFieldSetElement;
+  "#progressSection": HTMLElement;
+  "#updateText": HTMLTextAreaElement;
+  "#addUpdate": HTMLButtonElement;
+  "#updateList": HTMLOListElement;
+  "#showDetails": HTMLButtonElement;
+  "#taskDetails": HTMLElement;
+  "#timeFields": HTMLElement;
+  "#dueField": HTMLElement;
+  "#toggleTime": HTMLButtonElement;
+  "#toggleDue": HTMLButtonElement;
   "#emailOrigin": HTMLDetailsElement;
   "#emailOriginContent": HTMLElement;
   "#formMessage": HTMLElement;

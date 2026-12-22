@@ -4,6 +4,7 @@ import { parseDate, monday, validISODate } from "../../utils/date";
 import { CATS } from "../../types/constants";
 
 import { toast } from "../../components/toast";
+import { validSlot } from "../../utils/validation";
 import type {
   Task,
   EmailSource,
@@ -114,7 +115,7 @@ export function initializeEmail(): void {
             )
             .join(
               "",
-            )}</select></label><label>วันครบกำหนดส่ง<input data-field="dueDate" type="date" value="${esc(d.dueDate)}"></label></div><label>วันที่จะลงมือทำ *<input data-field="date" type="date" value="${esc(d.date)}"></label><div class="twocol"><label>เวลาเริ่ม *<input data-field="start" type="time" value="${esc(d.start)}"></label><label>เวลาสิ้นสุด *<input data-field="end" type="time" value="${esc(d.end)}"></label></div></section>`,
+            )}</select></label><label>วันครบกำหนดส่ง<input data-field="dueDate" type="date" value="${esc(d.dueDate)}"></label></div><label>วันที่จะลงมือทำ (ไม่บังคับ)<input data-field="date" type="date" value="${esc(d.date)}"></label><div class="twocol"><label>เวลาเริ่ม (ไม่บังคับ)<input data-field="start" type="time" value="${esc(d.start)}"></label><label>เวลาสิ้นสุด (ไม่บังคับ)<input data-field="end" type="time" value="${esc(d.end)}"></label></div></section>`,
       )
       .join("");
     $("#saveEmailDrafts").disabled = drafts.length === 0;
@@ -208,22 +209,21 @@ export function initializeEmail(): void {
     for (const d of chosen) {
       if (
         !d.title.trim() ||
-        !validISODate(d.date) ||
-        !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.start) ||
-        !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.end) ||
-        d.end <= d.start ||
+        (d.date && !validISODate(d.date)) ||
+        !validSlot(d.start, d.end) ||
+        (d.start && !d.date) ||
         (d.dueDate && !validISODate(d.dueDate))
       ) {
         message(
           "ตรวจงานที่ " +
             d.index +
-            ": ระบุชื่องาน วันที่ทำ และช่วงเวลาให้ถูกต้อง",
+            ": ระบุชื่องาน ถ้าลงเวลาต้องมีวันที่ เวลาเริ่ม และเวลาสิ้นสุด",
         );
         return;
       }
     }
     if (
-      chosen.some((d) => d.dueDate && d.date > d.dueDate) &&
+      chosen.some((d) => d.dueDate && d.date && d.date > d.dueDate) &&
       !confirm("มีงานที่วางเวลาทำหลังวันครบกำหนดส่ง ต้องการบันทึกต่อหรือไม่?")
     )
       return;
@@ -267,6 +267,8 @@ export function initializeEmail(): void {
         (b) =>
           a.id !== b.id &&
           b.status !== "done" &&
+          !!a.start &&
+          !!b.start &&
           a.date === b.date &&
           a.start < b.end &&
           a.end > b.start,
@@ -288,8 +290,10 @@ export function initializeEmail(): void {
       );
       return;
     }
-    workspaceUI.anchor = monday(parseDate(additions[0].date));
-    workspaceUI.todayOnly = false;
+    // Show the week of the first dated task, or today's list where undated work is.
+    const dated = additions.find((a) => a.date);
+    workspaceUI.anchor = monday(dated ? parseDate(dated.date) : new Date());
+    workspaceUI.todayOnly = !dated;
     $("#search").value = "";
     $("#categoryFilter").value = "";
     $("#statusFilter").value = "";

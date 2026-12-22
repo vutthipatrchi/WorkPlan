@@ -26,7 +26,10 @@ function matches(t: Task, f: ReturnType<typeof filters>): boolean {
   return (
     (!f.q || (t.title + " " + t.project).toLowerCase().includes(f.q)) &&
     (!f.category || t.category === f.category) &&
-    (!f.status || (f.status === "done") === (t.status === "done"))
+    (!f.status ||
+      (f.status === "waiting"
+        ? t.status === "waiting"
+        : (f.status === "done") === (t.status === "done")))
   );
 }
 /** Tasks of one day in time order, with the free time between them. */
@@ -34,6 +37,10 @@ function dayRows(tasks: Task[], date: string, showGaps: boolean): string {
   let busyUntil = "",
     html = "";
   for (const t of tasks) {
+    if (!t.start) {
+      html += taskRow(t, { project: true });
+      continue;
+    }
     const gap = busyUntil ? minutes(t.start) - minutes(busyUntil) : 0;
     if (showGaps && gap >= MIN_GAP)
       html += `<button class="gap" data-add="${date}" data-start="${esc(busyUntil)}" data-end="${esc(t.start)}"><span>${esc(busyUntil)}–${esc(t.start)}</span><span>ว่าง ${hoursText(gap / 60)}</span><span class="gap-add">เพิ่มงานช่วงนี้</span></button>`;
@@ -42,6 +49,7 @@ function dayRows(tasks: Task[], date: string, showGaps: boolean): string {
       tasks.some(
         (o) =>
           o !== t &&
+          !!o.start &&
           o.status !== "done" &&
           o.start < t.end &&
           o.end > t.start &&
@@ -58,7 +66,20 @@ function renderDay(d: Date, filtering: boolean, f: ReturnType<typeof filters>) {
     all = workspace.tasks.filter((t) => t.date === date).sort(byTime),
     shown = filtering ? all.filter((t) => matches(t, f)) : all;
   if (filtering && !shown.length) return "";
-  return `<section class="day${date === today ? " is-today" : ""}${date < today ? " is-past" : ""}" id="day-${date}"><header class="day-head"><h2><b>${d.getDate()}</b> ${fmt(d, { weekday: "long" })}</h2><p>${date === today ? "วันนี้" : ""}${date === today && all.length ? " · " : ""}${all.length ? hoursText(hoursOf(all)) : ""}</p></header><div class="day-rows">${shown.length ? dayRows(shown, date, !filtering && date >= today) : '<p class="day-empty">ยังไม่มีงาน</p>'}<button class="day-add" data-add="${date}" aria-label="เพิ่มงาน ${esc(shortDay(date))}">เพิ่มงาน</button></div></section>`;
+  return `<section class="day${date === today ? " is-today" : ""}${date < today ? " is-past" : ""}" id="day-${date}"><header class="day-head"><h2><b>${d.getDate()}</b> ${fmt(d, { weekday: "long" })}</h2><p>${[date === today ? "วันนี้" : "", hoursOf(all) ? hoursText(hoursOf(all)) : ""].filter(Boolean).join(" · ")}</p></header><div class="day-rows">${shown.length ? dayRows(shown, date, !filtering && date >= today) : '<p class="day-empty">ยังไม่มีงาน</p>'}<button class="day-add" data-add="${date}" aria-label="เพิ่มงาน ${esc(shortDay(date))}">เพิ่มงาน</button></div></section>`;
+}
+/** Open work with no day set, so it is not lost from the daily view. */
+function renderUndated(
+  filtering: boolean,
+  f: ReturnType<typeof filters>,
+): string {
+  const order = { progress: 0, waiting: 1, todo: 2, done: 3 },
+    shown = workspace.tasks
+      .filter((t) => !t.date && t.status !== "done")
+      .filter((t) => !filtering || matches(t, f))
+      .sort((a, b) => order[a.status] - order[b.status]);
+  if (!shown.length) return "";
+  return `<section class="day is-undated" id="day-undated"><header class="day-head"><h2>ไม่ระบุวัน</h2><p>งานที่ยังทำอยู่ ${shown.length} งาน</p></header><div class="day-rows">${shown.map((t) => taskRow(t, { project: true })).join("")}</div></section>`;
 }
 function weekStrip(): string {
   const today = localDate(new Date());
@@ -67,8 +88,9 @@ function weekStrip(): string {
     (_, i) => {
       const d = addDays(workspaceUI.anchor, i),
         date = localDate(d),
-        hours = hoursOf(workspace.tasks.filter((t) => t.date === date));
-      return `<button data-jump="${date}" class="${date === today ? "is-today" : ""}"><span>${esc(fmt(d, { weekday: "short" }))} <b>${d.getDate()}</b></span><small>${hours ? hoursText(hours) : "ว่าง"}</small><i style="--load:${Math.min(100, (hours / FULL_DAY) * 100)}%"></i></button>`;
+        tasks = workspace.tasks.filter((t) => t.date === date),
+        hours = hoursOf(tasks);
+      return `<button data-jump="${date}" class="${date === today ? "is-today" : ""}"><span>${esc(fmt(d, { weekday: "short" }))} <b>${d.getDate()}</b></span><small>${hours ? hoursText(hours) : tasks.length ? tasks.length + " งาน" : "ว่าง"}</small><i style="--load:${Math.min(100, (hours / FULL_DAY) * 100)}%"></i></button>`;
     },
   ).join("")}</div>`;
 }
@@ -107,7 +129,7 @@ function renderRail(): void {
     );
   const carried = workspaceUI.todayOnly
     ? open
-        .filter((t) => t.date < today)
+        .filter((t) => t.date && t.date < today)
         .sort(byTime)
         .map((t) =>
           row(
@@ -143,12 +165,20 @@ export function render() {
         " – " +
         fmt(last, { day: "numeric", month: "short", year: "numeric" });
     $("#periodSummary").textContent = scope.length
-      ? `${scope.length} งาน · ${hoursText(hoursOf(scope))} · เสร็จแล้ว ${done}`
+      ? [
+          `${scope.length} งาน`,
+          hoursOf(scope) ? hoursText(hoursOf(scope)) : "",
+          `เสร็จแล้ว ${done}`,
+        ]
+          .filter(Boolean)
+          .join(" · ")
       : "ยังไม่มีงานในช่วงนี้";
     $("#weekStepper").hidden = workspaceUI.todayOnly;
     const f = filters(),
       filtering = !!(f.q || f.category || f.status),
-      list = days.map((d) => renderDay(d, filtering, f)).join("");
+      list =
+        days.map((d) => renderDay(d, filtering, f)).join("") +
+        (workspaceUI.todayOnly ? renderUndated(filtering, f) : "");
     $("#content").innerHTML =
       (workspaceUI.todayOnly ? "" : weekStrip()) +
       (list ||

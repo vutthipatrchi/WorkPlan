@@ -208,8 +208,15 @@ export function initializeProjects(): void {
     if (target.closest("[data-project-new]")) openProject();
     if (edit) openProject(edit.dataset.projectEdit);
     if (follow) openFollowup(follow.dataset.followupEdit);
-    if (add) openEditor(null, { project: projectName(add.dataset.addTask) });
+    if (add)
+      openEditor(null, { project: projectName(add.dataset.addTask), date: "" });
     if (addFollow) openFollowup(null, addFollow.dataset.addFollowup);
+    const report = target.closest<HTMLElement>("[data-report-project]");
+    if (report) {
+      $("#reportProject").value = report.dataset.reportProject || "";
+      showPage("report");
+      $("#generateReport").click();
+    }
   });
   $("#reportStart").value = localDate(monday(new Date()));
   $("#reportEnd").value = localDate(addDays(monday(new Date()), 6));

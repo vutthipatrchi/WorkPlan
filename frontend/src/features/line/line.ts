@@ -278,10 +278,11 @@ export function initializeLine(): void {
         };
         if (!validTask(task))
           throw Error(
-            "กรุณาระบุชื่องาน วันที่ทำ และเวลาเริ่ม–สิ้นสุดให้ถูกต้อง",
+            "กรุณาระบุชื่องาน ถ้าลงเวลาต้องมีวันที่ เวลาเริ่ม และเวลาสิ้นสุด",
           );
         if (
           task.dueDate &&
+          task.date &&
           task.date > task.dueDate &&
           !confirm("วันที่ทำงานอยู่หลังวันส่ง ต้องการบันทึกต่อหรือไม่?")
         )
@@ -290,6 +291,8 @@ export function initializeLine(): void {
           workspace.tasks.some(
             (t) =>
               t.status !== "done" &&
+              !!t.start &&
+              !!task.start &&
               t.date === task.date &&
               t.start < task.end &&
               t.end > task.start,
@@ -302,8 +305,10 @@ export function initializeLine(): void {
           workspace.tasks = workspace.tasks.filter((t) => t.id !== id);
           throw Error("บันทึกไม่สำเร็จ ร่างยังอยู่ กรุณาลองใหม่");
         }
-        workspaceUI.anchor = monday(parseDate(task.date));
-        workspaceUI.todayOnly = false;
+        workspaceUI.anchor = monday(
+          task.date ? parseDate(task.date) : new Date(),
+        );
+        workspaceUI.todayOnly = !task.date;
         render();
       }
       try {

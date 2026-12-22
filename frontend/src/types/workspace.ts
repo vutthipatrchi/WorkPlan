@@ -7,22 +7,32 @@ export interface EmailSource {
   body: string;
   url: string;
 }
+export type TaskStatus = "todo" | "progress" | "waiting" | "done";
+/** One progress note. A status change made with the note is kept with it. */
+export interface TaskUpdate {
+  id: string;
+  at: string;
+  text: string;
+  status?: TaskStatus;
+}
 export interface Task {
   id: string;
   title: string;
   category: Category;
   date: string;
+  /** Empty when the task is not given a time slot. */
   start: string;
   end: string;
   project: string;
   projectId?: string;
-  status: "todo" | "progress" | "done";
+  status: TaskStatus;
   priority: Priority;
   notes: string;
   sample?: boolean;
   dueDate?: string;
   completedAt?: string;
   emailSource?: EmailSource;
+  updates?: TaskUpdate[];
 }
 export interface Project {
   id: string;

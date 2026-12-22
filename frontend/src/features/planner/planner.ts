@@ -5,7 +5,14 @@ import {
   linkLegacyProjects,
 } from "../../state/workspace";
 import { $, fillForm, formValues, eventElement } from "../../utils/dom";
-import { localDate, parseDate, addDays, monday } from "../../utils/date";
+import {
+  localDate,
+  parseDate,
+  addDays,
+  monday,
+  shortDay,
+  dueText,
+} from "../../utils/date";
 import { CATS } from "../../types/constants";
 import {
   isRecord,
@@ -13,32 +20,95 @@ import {
   validPortfolioBackup,
 } from "../../utils/validation";
 import { toast } from "../../components/toast";
-import type { EmailSource, Task } from "../../types/workspace";
+import type { EmailSource, Task, TaskStatus } from "../../types/workspace";
+import { recordProgress, timelineHtml } from "./progress";
 import { render, jumpToDay } from "./planner-view";
 import { renderPortfolio } from "../projects/projects-view";
 let editing: string | null = null;
-export function openEditor(
-  id?: string | null,
-  preset: Partial<Pick<Task, "date" | "start" | "end" | "project">> = {},
-) {
+export type EditorPreset = Partial<
+  Pick<
+    Task,
+    | "title"
+    | "project"
+    | "category"
+    | "date"
+    | "start"
+    | "end"
+    | "dueDate"
+    | "notes"
+    | "priority"
+  >
+>;
+/** Time and deadline stay folded away until the task has them. */
+function showTime(on: boolean) {
+  const form = $("#taskForm");
+  $("#timeFields").hidden = !on;
+  $("#toggleTime").textContent = on ? "ไม่ลงเวลา" : "+ ลงเวลาในตาราง";
+  if (!on) form.elements.start.value = form.elements.end.value = "";
+  else if (!form.elements.start.value) {
+    form.elements.start.value = "09:00";
+    form.elements.end.value = "10:00";
+  }
+}
+function showDue(on: boolean) {
+  $("#dueField").hidden = !on;
+  $("#toggleDue").textContent = on ? "ไม่กำหนดส่ง" : "+ กำหนดส่ง";
+  if (!on) $("#taskForm").elements.dueDate.value = "";
+}
+function describe(t: Task): string {
+  return [
+    t.project || "ไม่มีโปรเจกต์",
+    CATS[t.category].label,
+    t.date ? shortDay(t.date) + (t.start ? ` ${t.start}–${t.end}` : "") : "",
+    t.dueDate ? dueText(t.dueDate, t.status === "done") : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+function showTask(t: Task) {
+  $("#modalTitle").textContent = t.title;
+  $("#editorMeta").textContent = describe(t);
+  $("#updateList").innerHTML = timelineHtml(t);
+}
+export function openEditor(id?: string | null, preset: EditorPreset = {}) {
   const t = workspace.tasks.find((t) => t.id === id);
   editing = t?.id || null;
-  $("#taskForm").reset();
+  const form = $("#taskForm");
+  form.reset();
   $("#formMessage").textContent = "";
-  $("#modalTitle").textContent = t ? "แก้ไขงาน" : "เพิ่มงานใหม่";
+  $("#updateText").value = "";
   $("#delete").hidden = !t;
-  const data = t || {
+  // Updates are saved as they are added, so leaving an open task is closing it.
+  $("#cancel").textContent = t ? "ปิด" : "ยกเลิก";
+  const data: Partial<Task> = t || {
     date: localDate(new Date()),
-    start: "09:00",
-    end: "10:00",
+    start: "",
+    end: "",
+    dueDate: "",
     category: "requirement",
     status: "todo",
     priority: "normal",
     ...preset,
   };
-  fillForm($("#taskForm"), data);
+  fillForm(form, data);
+  form.elements.status.value = data.status || "todo";
+  showTime(!!data.start);
+  showDue(!!data.dueDate);
+  // A new task is only its details; an existing one opens on its progress.
+  $("#statusField").hidden = !t;
+  $("#progressSection").hidden = !t;
+  $("#taskDetails").hidden = !!t;
+  $("#showDetails").hidden = false;
+  $("#editorMeta").hidden = !t;
+  if (t) showTask(t);
+  else $("#modalTitle").textContent = "เพิ่มงาน";
   showEmailOrigin(t?.emailSource);
   $("#editor").showModal();
+  if (t) $("#updateText").focus();
+  else form.elements.title.focus();
+}
+function replaceTask(item: Task) {
+  workspace.tasks = workspace.tasks.map((t) => (t.id === item.id ? item : t));
 }
 function showEmailOrigin(source?: EmailSource) {
   const el = $("#emailOrigin");
@@ -78,7 +148,8 @@ export function initializePlanner(): void {
     const project =
       workspaceUI.currentPage === "projects" &&
       workspace.projects.find((p) => p.id === workspaceUI.selectedProject);
-    openEditor(null, project ? { project: project.name } : {});
+    // Project work starts undated; from the agenda, a task starts today.
+    openEditor(null, project ? { project: project.name, date: "" } : {});
   };
   for (const id of ["close", "cancel"])
     $("#" + id).onclick = () => $("#editor").close();
@@ -94,59 +165,146 @@ export function initializePlanner(): void {
         $("#editor").close();
     }
   });
+  $("#toggleTime").onclick = () => showTime(!!$("#timeFields").hidden);
+  $("#toggleDue").onclick = () => {
+    showDue(!!$("#dueField").hidden);
+    if (!$("#dueField").hidden) $("#taskForm").elements.dueDate.focus();
+  };
+  $("#showDetails").onclick = () => {
+    $("#taskDetails").hidden = false;
+    $("#showDetails").hidden = true;
+    $("#taskForm").elements.title.focus();
+  };
+  $("#addUpdate").onclick = () => {
+    const old = workspace.tasks.find((t) => t.id === editing);
+    if (!old) return;
+    const status = $("#taskForm").elements.status.value as TaskStatus,
+      text = $("#updateText").value;
+    if (!text.trim() && status === old.status) {
+      $("#formMessage").textContent =
+        "พิมพ์ความคืบหน้าก่อน หรือเปลี่ยนสถานะงาน";
+      $("#updateText").focus();
+      return;
+    }
+    const item = recordProgress(old, text, status);
+    if (!validTask(item)) {
+      $("#formMessage").textContent =
+        "อัปเดตยาวเกินไป (ไม่เกิน 3,000 ตัวอักษร)";
+      return;
+    }
+    replaceTask(item);
+    const stored = save();
+    render();
+    $("#formMessage").textContent = "";
+    $("#updateText").value = "";
+    showTask(item);
+    $("#updateText").focus();
+    if (stored) toast("เพิ่มอัปเดตแล้ว");
+  };
+  $("#updateText").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      $("#addUpdate").click();
+    }
+  });
+  $("#updateList").addEventListener("click", (e) => {
+    const remove = eventElement(e).closest<HTMLElement>("[data-remove-update]");
+    const old = workspace.tasks.find((t) => t.id === editing);
+    if (!remove || !old || !confirm("ลบอัปเดตนี้หรือไม่?")) return;
+    const item = {
+      ...old,
+      updates: (old.updates || []).filter(
+        (u) => u.id !== remove.dataset.removeUpdate,
+      ),
+    };
+    replaceTask(item);
+    save();
+    render();
+    showTask(item);
+  });
   $("#taskForm").onsubmit = (e) => {
     e.preventDefault();
     const data = formValues($("#taskForm"));
     data.title = data.title.trim();
     if (!data.title) {
       $("#formMessage").textContent = "กรุณาระบุชื่องาน";
+      $("#taskDetails").hidden = false;
       return;
     }
-    if (data.end <= data.start) {
+    const timed = !!(data.start || data.end);
+    if (timed && !data.date) {
+      $("#formMessage").textContent = "ลงเวลาได้เมื่อระบุวันที่จะทำ";
+      return;
+    }
+    if (timed && (!data.start || !data.end)) {
+      $("#formMessage").textContent =
+        "ระบุทั้งเวลาเริ่มและเวลาสิ้นสุด หรือกด ไม่ลงเวลา";
+      return;
+    }
+    if (timed && data.end <= data.start) {
       $("#formMessage").textContent =
         "เวลาสิ้นสุดต้องหลังเวลาเริ่ม (งานภายในวันเดียวกัน)";
       return;
     }
-    const overlap = workspace.tasks.some(
-      (t) =>
-        t.id !== editing &&
-        t.date === data.date &&
-        t.status !== "done" &&
-        data.status !== "done" &&
-        t.start < data.end &&
-        t.end > data.start,
-    );
+    const overlap =
+      timed &&
+      workspace.tasks.some(
+        (t) =>
+          t.id !== editing &&
+          t.date === data.date &&
+          !!t.start &&
+          t.status !== "done" &&
+          data.status !== "done" &&
+          t.start < data.end &&
+          t.end > data.start,
+      );
     if (
       overlap &&
       !confirm("ช่วงเวลานี้ซ้อนกับงานอื่น ต้องการบันทึกต่อหรือไม่?")
     )
       return;
     const old = workspace.tasks.find((t) => t.id === editing);
-    const item = {
+    const status = (data.status || "todo") as TaskStatus;
+    const base = {
       ...data,
+      status: old ? old.status : status,
       projectId:
         workspace.projects.find(
           (p) => p.name.toLowerCase() === data.project.trim().toLowerCase(),
         )?.id || "",
-      completedAt:
-        data.status === "done" ? old?.completedAt || localDate(new Date()) : "",
+      completedAt: old
+        ? old.completedAt || ""
+        : status === "done"
+          ? localDate(new Date())
+          : "",
       id: editing || crypto.randomUUID(),
       sample: false,
       ...(old?.emailSource ? { emailSource: old.emailSource } : {}),
+      ...(old?.updates ? { updates: old.updates } : {}),
     };
-    if (!validTask(item)) {
+    if (!validTask(base)) {
       $("#formMessage").textContent = "ตรวจรายละเอียดงานให้ถูกต้อง";
+      $("#taskDetails").hidden = false;
       return;
     }
-    if (editing)
-      workspace.tasks = workspace.tasks.map((t) =>
-        t.id === editing ? item : t,
-      );
+    // Text left in the progress box and a status change are kept as an update.
+    const item = old
+      ? recordProgress(base, $("#updateText").value, status)
+      : base;
+    if (!validTask(item)) {
+      $("#formMessage").textContent =
+        "อัปเดตยาวเกินไป (ไม่เกิน 3,000 ตัวอักษร)";
+      return;
+    }
+    if (editing) replaceTask(item);
     else workspace.tasks.push(item);
     const stored = save();
-    workspaceUI.anchor = monday(parseDate(data.date));
-    if (workspaceUI.todayOnly && data.date !== localDate(new Date()))
-      workspaceUI.todayOnly = false;
+    // Show the week of a dated task; an undated one stays on today's list.
+    if (data.date) {
+      workspaceUI.anchor = monday(parseDate(data.date));
+      if (workspaceUI.todayOnly && data.date !== localDate(new Date()))
+        workspaceUI.todayOnly = false;
+    }
     render();
     $("#editor").close();
     if (stored) toast("บันทึกงานแล้ว");
@@ -175,8 +333,7 @@ export function initializePlanner(): void {
     if (check) {
       const t = workspace.tasks.find((t) => t.id === check.dataset.check);
       if (!t) return;
-      t.status = check.checked ? "done" : "todo";
-      t.completedAt = check.checked ? localDate(new Date()) : "";
+      replaceTask(recordProgress(t, "", check.checked ? "done" : "todo"));
       save();
       render();
     }

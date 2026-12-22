@@ -266,7 +266,8 @@ try {
   const clock = { now: reminderNow };
   const deadlineSnapshot = {
     ...snapshot,
-    tasks: [{ ...snapshot.tasks[0], ...reminderTasks[0] }],
+    // New tasks no longer get a default time slot; give this one an end time.
+    tasks: [{ ...snapshot.tasks[0], ...reminderTasks[0], end: "10:00" }],
   };
   const deadlineWindow = await open(
     JSON.stringify(deadlineSnapshot),
@@ -473,6 +474,96 @@ try {
   assert.equal(data().tasks.find((t) => t.id === taskId).projectId, projectId);
   assert.equal(data().tasks.find((t) => t.id === taskId).status, "done");
   assert(data().tasks.find((t) => t.id === taskId).completedAt);
+  // Progress log: a task without a time slot collects dated notes and
+  // status changes, and data saved before this feature still loads.
+  document.getElementById("newTask").click();
+  assert.equal(document.getElementById("progressSection").hidden, true);
+  form.elements.namedItem("title").value = "Progress log task";
+  form.elements.namedItem("date").value = "";
+  form.elements.namedItem("start").value = "09:00";
+  form.elements.namedItem("end").value = "10:00";
+  submit(window, "taskForm");
+  assert.equal(
+    data().tasks.some((t) => t.title === "Progress log task"),
+    false,
+    "A time slot needs a day",
+  );
+  form.elements.namedItem("start").value = "";
+  form.elements.namedItem("end").value = "";
+  form.elements.namedItem("project").value = "Module integration project";
+  submit(window, "taskForm");
+  const logged = () =>
+    data().tasks.find((t) => t.title === "Progress log task");
+  assert.equal(logged().date, "");
+  document.querySelector('[data-nav="today"]').click();
+  assert(
+    document
+      .getElementById("day-undated")
+      .querySelector('[data-edit="' + logged().id + '"]'),
+    "Undated open work is listed on the today view",
+  );
+  assert.equal(logged().start, "");
+  assert.equal(logged().end, "");
+  assert.equal(logged().updates, undefined);
+  document.querySelector('[data-edit="' + logged().id + '"]').click();
+  assert.equal(document.getElementById("progressSection").hidden, false);
+  assert.equal(document.getElementById("taskDetails").hidden, true);
+  document.getElementById("addUpdate").click();
+  assert.equal(logged().updates, undefined, "Empty note is not saved");
+  document.getElementById("updateText").value = "Sent questions to the team";
+  form.elements.namedItem("status").value = "waiting";
+  document.getElementById("addUpdate").click();
+  assert.equal(logged().status, "waiting");
+  assert.equal(logged().updates.length, 1);
+  assert.equal(logged().updates[0].text, "Sent questions to the team");
+  assert.equal(logged().updates[0].status, "waiting");
+  assert.match(
+    document.getElementById("updateList").textContent,
+    /Sent questions to the team/,
+  );
+  document.getElementById("editor").close();
+  const loggedRow = document
+    .querySelector('[data-edit="' + logged().id + '"]')
+    .closest(".task-row");
+  assert.match(loggedRow.textContent, /รอคนอื่น/);
+  assert.match(loggedRow.textContent, /Sent questions to the team/);
+  // Project page: work grouped by status, newest notes, and the CEO draft.
+  document.querySelector('[data-project-detail="' + projectId + '"]').click();
+  const detail = document.getElementById("projectDetail");
+  assert.match(
+    detail.querySelector(".task-group.waiting").textContent,
+    /Progress log task/,
+  );
+  assert.match(
+    detail.querySelector(".activity").textContent,
+    /Sent questions to the team/,
+  );
+  detail.querySelector("[data-report-project]").click();
+  assert.equal(document.getElementById("reportPage").hidden, false);
+  assert.match(
+    document.getElementById("reportText").value,
+    /ความคืบหน้าในช่วงรายงาน:[\s\S]*Progress log task \(รอคนอื่น\)[\s\S]*Sent questions to the team/,
+  );
+  assert.match(
+    document.getElementById("reportText").value,
+    /\(ทำต่อเนื่อง\) Progress log task/,
+  );
+  document.querySelector('[data-check="' + logged().id + '"]').click();
+  assert.equal(logged().status, "done");
+  assert.equal(logged().updates.length, 2);
+  assert.equal(logged().updates[1].status, "done");
+  assert(logged().completedAt);
+  const beforeLog = { ...data() };
+  beforeLog.tasks = beforeLog.tasks.map(({ updates, ...t }) => t);
+  const legacyWindow = await open(JSON.stringify(beforeLog));
+  assert.equal(
+    legacyWindow.document.querySelectorAll("[data-edit]").length >= 1,
+    true,
+  );
+  legacyWindow.close();
+  document.querySelector('[data-edit="' + logged().id + '"]').click();
+  document.getElementById("delete").click();
+  assert.equal(logged(), undefined);
   document.querySelector('[data-project-edit="' + projectId + '"]').click();
   projectForm.elements.namedItem("name").value = "Renamed integration project";
   submit(window, "projectForm");
@@ -565,7 +656,7 @@ try {
     5,
   );
   console.log(
-    "PASS: project creation/rename, task linking/completion, followups/report, email drafts, AI proposal review/privacy, export/import validation and persistence.",
+    "PASS: project creation/rename, task linking/completion, progress log/untimed tasks/waiting status/project activity/CEO progress, followups/report, email drafts, AI proposal review/privacy, export/import validation and persistence.",
   );
 
   // Exercise the LINE page against the actual local inbox API.
@@ -665,6 +756,8 @@ try {
     "Do not invent work date",
   );
   assert.equal(lineForm.elements.namedItem("owner").value, "Test Owner");
+  // The work date is optional, but a time slot still needs a day.
+  lineForm.elements.namedItem("start").value = "15:00";
   submit(window, "lineReviewForm");
   await waitFor(() =>
     document
@@ -690,7 +783,7 @@ try {
   assert.equal(document.getElementById("linePage").hidden, true);
   assert.equal(document.getElementById("schedulePage").hidden, false);
   console.log(
-    "PASS: LINE group opt-in, escaped source text, draft review/required scheduling, explicit task save and duplicate prevention.",
+    "PASS: LINE group opt-in, escaped source text, draft review/time needs a day, explicit task save and duplicate prevention.",
   );
 
   // Both layouts use the same pending queue, keep selection, and remove handled drafts.

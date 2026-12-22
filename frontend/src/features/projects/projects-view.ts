@@ -5,7 +5,12 @@ import {
   projectFollowups,
   projectName,
 } from "../../state/workspace";
-import type { Followup, Project, Task } from "../../types/workspace";
+import type {
+  Followup,
+  Project,
+  Task,
+  TaskStatus,
+} from "../../types/workspace";
 import { $, esc, keepFocus } from "../../utils/dom";
 import {
   localDate,
@@ -17,8 +22,13 @@ import {
   relativeDay,
   shortDay,
 } from "../../utils/date";
-import { PROJECT_STATUS, FOLLOWUP_TYPE } from "../../types/constants";
-import { byTime, taskRow } from "../planner/task-row";
+import {
+  PROJECT_STATUS,
+  FOLLOWUP_TYPE,
+  TASK_STATUS,
+} from "../../types/constants";
+import { taskRow } from "../planner/task-row";
+import { updateTime } from "../planner/progress";
 
 /** List entry for tasks that belong to no project, so none are hidden. */
 const UNASSIGNED = "__unassigned";
@@ -68,7 +78,7 @@ const unassigned = (): Task[] => workspace.tasks.filter((t) => !t.projectId);
 
 /** One segment per task, so the bar shows how many there are, not only a ratio. */
 function progressBar(tasks: Task[]): string {
-  const order = { done: 0, progress: 1, todo: 2 };
+  const order = { done: 0, progress: 1, waiting: 2, todo: 3 };
   return tasks.length
     ? `<span class="segments${tasks.length > 24 ? " dense" : ""}" aria-hidden="true">${[
         ...tasks,
@@ -127,28 +137,52 @@ function renderProjectList(): void {
       ? `<section class="project-group"><button class="project-item" data-project-detail="${UNASSIGNED}" aria-pressed="${workspaceUI.selectedProject === UNASSIGNED}"><span class="project-item-name">งานที่ไม่มีโปรเจกต์</span><span class="project-item-count">${loose.filter((t) => t.status === "done").length}/${loose.length}</span></button></section>`
       : "");
 }
-/** Unfinished work by day, then finished work folded away. */
-function tasksByDay(tasks: Task[]): string {
-  const open = tasks.filter((t) => t.status !== "done").sort(byTime),
+/** Open work by status, nearest day first; finished work folded away. */
+const STATUS_GROUPS: [TaskStatus, string][] = [
+  ["progress", "กำลังทำ"],
+  ["waiting", "รอคนอื่น"],
+  ["todo", "ยังไม่เริ่ม"],
+];
+const byNext = (a: Task, b: Task): number =>
+  (a.date || "9999").localeCompare(b.date || "9999") ||
+  a.start.localeCompare(b.start);
+function tasksByStatus(tasks: Task[]): string {
+  const open = tasks.filter((t) => t.status !== "done").sort(byNext),
     done = tasks
       .filter((t) => t.status === "done")
-      .sort(byTime)
-      .reverse(),
-    today = localDate(new Date());
-  const days = [...new Set(open.map((t) => t.date))].map((date) => {
-    const near = Math.abs(daysFromToday(date)) <= 1 || date < today;
-    return `<section class="task-day"><h3>${esc(shortDay(date))}${near ? ` <span>${relativeDay(date)}</span>` : ""}</h3>${open
-      .filter((t) => t.date === date)
-      .map((t) => taskRow(t))
-      .join("")}</section>`;
+      .sort((a, b) =>
+        (b.completedAt || b.date).localeCompare(a.completedAt || a.date),
+      );
+  const groups = STATUS_GROUPS.map(([status, label]) => {
+    const ts = open.filter((t) => t.status === status);
+    return ts.length
+      ? `<section class="task-day task-group ${status}"><h3>${label} <small>${ts.length}</small></h3>${ts.map((t) => taskRow(t, { when: true })).join("")}</section>`
+      : "";
   });
   return (
-    (days.join("") ||
+    (groups.join("") ||
       `<p class="block-empty">${done.length ? "งานเสร็จครบแล้ว" : "ยังไม่มีงานในโปรเจกต์นี้"}</p>`) +
     (done.length
-      ? `<details class="done-tasks" data-done><summary>เสร็จแล้ว ${done.length} งาน</summary>${done.map((t) => taskRow(t)).join("")}</details>`
+      ? `<details class="done-tasks" data-done><summary>เสร็จแล้ว ${done.length} งาน</summary>${done.map((t) => taskRow(t, { when: true })).join("")}</details>`
       : "")
   );
+}
+/** The newest progress notes and status changes across a project's tasks. */
+function activity(ts: Task[], projectId: string): string {
+  const items = ts
+    .flatMap((t) => (t.updates || []).map((u) => ({ t, u })))
+    .sort((a, b) => b.u.at.localeCompare(a.u.at))
+    .slice(0, 8);
+  return `<section class="activity"><h3>ความเคลื่อนไหวล่าสุด</h3>${
+    items.length
+      ? `<ol>${items
+          .map(
+            ({ t, u }) =>
+              `<li><button class="activity-row" data-edit="${esc(t.id)}"><small>${esc(updateTime(u.at))} · ${esc(t.title)}</small><span>${esc(u.text || (u.status ? "เปลี่ยนเป็น " + TASK_STATUS[u.status] : ""))}</span></button></li>`,
+          )
+          .join("")}</ol>`
+      : "<p>ยังไม่มีอัปเดต เปิดงานแล้วจดความคืบหน้าได้เลย</p>"
+  }<button class="textbtn" data-report-project="${esc(projectId)}">ร่างอัปเดต CEO จากโปรเจกต์นี้</button></section>`;
 }
 function followupRow(f: Followup, withProject: boolean): string {
   const late = isLate(f);
@@ -180,8 +214,9 @@ function projectDetail(p: Project): string {
   return `<header class="detail-head"><div><p class="project-status ${p.status}">${PROJECT_STATUS[p.status]}${p.priority === "high" ? " · ความสำคัญสูง" : ""}</p><h2>${esc(p.name)}</h2>${people.length ? `<p>${esc(people.join(" · "))}</p>` : ""}</div><div class="detail-actions"><button data-project-edit="${id}">แก้ไขโปรเจกต์</button></div></header>
 <div class="detail-body"><div class="detail-main">
 <section class="block"><div class="block-head"><h3>เรื่องที่รอ <span>${waiting.length || ""}</span></h3><button data-add-followup="${id}">เพิ่มเรื่องที่รอ</button></div>${waiting.length ? waiting.map((f) => followupRow(f, false)).join("") : '<p class="block-empty">ไม่มีเรื่องค้างรอใคร</p>'}</section>
-<section class="block"><div class="block-head"><h3>งาน <span>${ts.length ? `เสร็จ ${done} จาก ${ts.length}` : ""}</span></h3><button data-add-task="${id}">เพิ่มงานในโปรเจกต์</button></div>${progressBar(ts)}${tasksByDay(ts)}</section>
+<section class="block"><div class="block-head"><h3>งาน <span>${ts.length ? `เสร็จ ${done} จาก ${ts.length}` : ""}</span></h3><button data-add-task="${id}">เพิ่มงานในโปรเจกต์</button></div>${progressBar(ts)}${tasksByStatus(ts)}</section>
 </div><aside class="detail-side" aria-label="ข้อมูลโปรเจกต์">
+${activity(ts, p.id)}
 <section class="milestone"><h3>กำหนดส่งถัดไป</h3>${p.milestoneDate ? `<p class="big${milestoneLate ? " late" : ""}">${relativeDay(p.milestoneDate)}</p><p>${esc(fmt(parseDate(p.milestoneDate), { weekday: "long", day: "numeric", month: "long" }))}</p>` : '<p class="big none">ยังไม่กำหนดวัน</p>'}${p.milestone ? `<p><strong>${esc(p.milestone)}</strong></p>` : ""}</section>
 <section class="metric"><h3>${esc(p.measure || "ตัวชี้วัด")}</h3><dl><div><dt>ก่อนปรับ</dt><dd>${esc(p.baseline || "—")}</dd></div><div><dt>เป้าหมาย</dt><dd>${esc(p.target || "—")}</dd></div><div><dt>ผลจริง</dt><dd>${esc(p.actual || "ยังไม่วัด")}</dd></div></dl></section>
 <dl class="facts">${fact("โจทย์", p.brief)}${fact("เป้าหมายและขอบเขต", p.goal)}${fact("แหล่งข้อมูล", p.evidence)}${fact("บันทึก", p.notes)}</dl>
@@ -202,7 +237,7 @@ function renderProjectDetail(): void {
   else if (workspaceUI.selectedProject === UNASSIGNED)
     host.innerHTML =
       back +
-      `<header class="detail-head"><div><h2>งานที่ไม่มีโปรเจกต์</h2><p>กดชื่องานเพื่อเลือกโปรเจกต์ให้งานนั้น</p></div></header><section class="block">${tasksByDay(unassigned())}</section>`;
+      `<header class="detail-head"><div><h2>งานที่ไม่มีโปรเจกต์</h2><p>กดชื่องานเพื่อเลือกโปรเจกต์ให้งานนั้น</p></div></header><section class="block">${tasksByStatus(unassigned())}</section>`;
   else
     host.innerHTML =
       '<div class="empty"><h2>เริ่มจากโปรเจกต์แรก</h2><p>บันทึกโจทย์ เป้าหมาย และกำหนดส่ง แล้วค่อยแตกเป็นงานในตาราง</p><button class="primary" data-project-new>เปิดโปรเจกต์</button></div>';
@@ -316,6 +351,20 @@ export function buildCEOReport(start: string, end: string, projectId = "") {
       next = ts.filter(
         (t) => t.status !== "done" && t.date > end && t.date <= nextEnd,
       ),
+      // Work carried on without a set day is still part of the plan.
+      ongoing = ts.filter(
+        (t) => !t.date && (t.status === "progress" || t.status === "waiting"),
+      ),
+      // Progress notes written in the report period, per task.
+      progress = ts
+        .map((t) => ({
+          t,
+          notes: (t.updates || []).filter((u) => {
+            const day = localDate(new Date(u.at));
+            return u.text.trim() && day >= start && day <= end;
+          }),
+        }))
+        .filter((x) => x.notes.length),
       waiting = projectFollowups(p.id).filter((f) => f.status === "open"),
       resolved = projectFollowups(p.id).filter(
         (f) =>
@@ -336,6 +385,20 @@ export function buildCEOReport(start: string, end: string, projectId = "") {
               `- ${t.title}${t.completedAt ? "" : " (อ้างอิงวันที่ในตาราง; ไม่มีวันที่ทำเสร็จเดิม)"}`,
           )
         : ["- ยังไม่มีงานที่บันทึกว่าเสร็จในช่วงนี้"]),
+    );
+    lines.push(
+      "ความคืบหน้าในช่วงรายงาน:",
+      ...(progress.length
+        ? progress.flatMap(({ t, notes }) => [
+            `- ${t.title} (${TASK_STATUS[t.status]})`,
+            ...notes
+              .slice(-3)
+              .map(
+                (u) =>
+                  `  · ${localDate(new Date(u.at))}: ${u.text.replace(/\s+/g, " ")}`,
+              ),
+          ])
+        : ["- ยังไม่มีบันทึกความคืบหน้าในช่วงนี้"]),
     );
     lines.push(
       `ผลลัพธ์ (${p.measure || "ยังไม่ระบุตัวชี้วัด"}): ก่อนปรับ ${p.baseline || "ยังไม่ระบุ"} → เป้าหมาย ${p.target || "ยังไม่ระบุ"} → ผลจริงล่าสุด ${p.actual || "ยังไม่วัดผล"}`,
@@ -373,8 +436,15 @@ export function buildCEOReport(start: string, end: string, projectId = "") {
     lines.push(
       `แผน 7 วันถัดจากวันสิ้นสุดรายงาน (${localDate(addDays(parseDate(end), 1))}–${nextEnd}):`,
       ...(next.length
-        ? next.map((t) => `- ${t.date} ${t.start} ${t.title}`)
-        : ["- ยังไม่มีงานในตาราง"]),
+        ? next.map(
+            (t) => `- ${t.date}${t.start ? " " + t.start : ""} ${t.title}`,
+          )
+        : ongoing.length
+          ? []
+          : ["- ยังไม่มีงานในตาราง"]),
+      ...ongoing.map(
+        (t) => `- (ทำต่อเนื่อง) ${t.title} · ${TASK_STATUS[t.status]}`,
+      ),
       "",
     );
   }

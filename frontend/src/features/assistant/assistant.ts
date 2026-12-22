@@ -1,5 +1,5 @@
 import { workspace } from "../../state/workspace";
-import { $, esc, field, eventElement, errorMessage } from "../../utils/dom";
+import { $, esc, eventElement, errorMessage } from "../../utils/dom";
 import { localDate } from "../../utils/date";
 import { CATS } from "../../types/constants";
 import type { ChatMessage, TaskDraft } from "../../types/workspace";
@@ -41,7 +41,15 @@ export function initializeAssistant(): void {
             a.date.localeCompare(b.date),
         )
         .slice(0, 120)
-        .map(({ emailSource, ...t }) => t),
+        // The assistant reads the last few progress notes as one text field.
+        .map(({ emailSource, updates, ...t }) => ({
+          ...t,
+          progress: (updates || [])
+            .filter((u) => u.text.trim())
+            .slice(-5)
+            .map((u) => localDate(new Date(u.at)) + ": " + u.text)
+            .join("\n"),
+        })),
       followups: workspace.followups
         .filter((f) => ids.has(f.projectId))
         .sort(
@@ -203,7 +211,7 @@ export function initializeAssistant(): void {
           )
             .map((d) => {
               const idx = proposals.push(d) - 1;
-              return `<div class="ai-draft"><strong>${esc(d.title)}</strong><p>${esc(workspace.projects.find((p) => p.id === d.projectId)?.name || "ยังไม่ผูกโปรเจกต์")} · ${esc(CATS[d.category]?.label || "งานอื่น ๆ")}</p><p class="draft-note">${d.date ? "เสนอทำ " + esc(d.date) : "กรุณาเลือกวันที่ทำ"}${d.start && d.end ? " · " + esc(d.start) + "–" + esc(d.end) : ""}${d.dueDate ? " · ส่ง " + esc(d.dueDate) : ""}</p><button type="button" data-ai-review="${idx}">ตรวจรายละเอียดและเพิ่มงาน →</button></div>`;
+              return `<div class="ai-draft"><strong>${esc(d.title)}</strong><p>${esc(workspace.projects.find((p) => p.id === d.projectId)?.name || "ยังไม่ผูกโปรเจกต์")} · ${esc(CATS[d.category]?.label || "งานอื่น ๆ")}</p><p class="draft-note">${d.date ? "เสนอทำ " + esc(d.date) : "ยังไม่ระบุวัน"}${d.start && d.end ? " · " + esc(d.start) + "–" + esc(d.end) : ""}${d.dueDate ? " · ส่ง " + esc(d.dueDate) : ""}</p><button type="button" data-ai-review="${idx}">ตรวจรายละเอียดและเพิ่มงาน →</button></div>`;
             })
             .join("")}</div>`,
       )
@@ -218,25 +226,18 @@ export function initializeAssistant(): void {
     if (!button) return;
     const d = proposals[Number(button.dataset.aiReview)];
     if (!d) return;
-    openEditor();
-    const form = $("#taskForm");
-    for (const key of [
-      "title",
-      "category",
-      "dueDate",
-      "date",
-      "start",
-      "end",
-      "notes",
-      "priority",
-    ]) {
-      const inputField = field(form, key);
-      if (inputField) inputField.value = d[key as keyof TaskDraft];
-    }
-    form.elements.project.value =
-      workspace.projects.find((p) => p.id === d.projectId)?.name || "";
-    $("#formMessage").textContent =
-      "ร่างจาก AI · ตรวจข้อมูลและช่วงเวลาก่อนบันทึก";
+    openEditor(null, {
+      title: d.title,
+      category: d.category,
+      dueDate: d.dueDate,
+      date: d.date,
+      start: d.start,
+      end: d.end,
+      notes: d.notes,
+      priority: d.priority,
+      project: workspace.projects.find((p) => p.id === d.projectId)?.name || "",
+    });
+    $("#formMessage").textContent = "ร่างจาก AI · ตรวจข้อมูลก่อนบันทึก";
   });
   $("#clearAI").onclick = () => {
     if (

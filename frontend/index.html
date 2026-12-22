@@ -167,6 +167,7 @@
             ><select id="statusFilter" aria-label="กรองสถานะ">
               <option value="">ทุกสถานะ</option>
               <option value="todo">ยังไม่เสร็จ</option>
+              <option value="waiting">รอคนอื่น</option>
               <option value="done">เสร็จแล้ว</option>
             </select>
           </div>
@@ -287,8 +288,8 @@
             ><label>โปรเจกต์<select id="reportProject"></select></label
             ><button class="primary" id="generateReport">สร้างร่างสรุป</button>
             <p>
-              ดึงงานที่เสร็จ แผน 7 วันถัดไป เรื่องที่ยังรอ และผลลัพธ์ที่คุณกรอก
-              ไม่มีการส่งข้อความอัตโนมัติ
+              ดึงงานที่เสร็จ ความคืบหน้าที่จดไว้ แผน 7 วันถัดไป เรื่องที่ยังรอ
+              และผลลัพธ์ที่คุณกรอก ไม่มีการส่งข้อความอัตโนมัติ
             </p>
           </div>
           <div class="report-draft">
@@ -387,12 +388,14 @@
         <div class="twocol">
           <label>วันส่ง<input name="dueDate" type="date" /></label
           ><label
-            >วันที่จะทำงาน *<input name="date" type="date" required
+            >วันที่จะทำงาน (ไม่บังคับ)<input name="date" type="date"
           /></label>
         </div>
         <div class="twocol">
-          <label>เวลาเริ่ม *<input name="start" type="time" required /></label
-          ><label>เวลาสิ้นสุด *<input name="end" type="time" required /></label>
+          <label>เวลาเริ่ม (ไม่บังคับ)<input name="start" type="time" /></label
+          ><label
+            >เวลาสิ้นสุด (ไม่บังคับ)<input name="end" type="time"
+          /></label>
         </div>
         <label
           >รายละเอียด<textarea
@@ -411,53 +414,100 @@
         </button>
       </form>
     </dialog>
-    <dialog id="editor">
+    <dialog id="editor" class="task-editor">
       <div class="modalhead">
-        <h2 id="modalTitle">เพิ่มงานใหม่</h2>
+        <div class="editor-heading">
+          <h2 id="modalTitle">เพิ่มงาน</h2>
+          <p id="editorMeta" hidden></p>
+        </div>
         <button class="close" id="close" aria-label="ปิด">×</button>
       </div>
       <form id="taskForm">
-        <label
-          >ชื่องาน *<input
-            name="title"
-            maxlength="150"
-            placeholder="เช่น สัมภาษณ์ผู้ใช้งานระบบ"
-            required /></label
-        ><label
-          >โปรเจกต์ (เลือกชื่อเดิม หรือพิมพ์ชื่อเพื่อสร้างใหม่)<input
-            name="project"
-            list="projectOptions"
-            maxlength="100"
-            placeholder="เช่น ระบบจัดการคำสั่งซื้อ"
-        /></label>
-        <div class="twocol">
-          <label>วันที่ *<input name="date" type="date" required /></label
-          ><label>ประเภทงาน<select name="category"></select></label>
-        </div>
-        <div class="twocol">
-          <label>เวลาเริ่ม *<input name="start" type="time" required /></label
-          ><label>เวลาสิ้นสุด *<input name="end" type="time" required /></label>
-        </div>
-        <div class="twocol">
+        <fieldset class="status-seg" id="statusField">
+          <legend class="sr-only">สถานะ</legend>
           <label
-            >ความสำคัญ<select name="priority">
-              <option value="normal">ปกติ</option>
-              <option value="high">สูง</option>
-              <option value="low">ต่ำ</option>
-            </select></label
+            ><input type="radio" name="status" value="todo" />ยังไม่เริ่ม</label
           ><label
-            >สถานะ<select name="status">
-              <option value="todo">ยังไม่เริ่ม</option>
-              <option value="progress">กำลังทำ</option>
-              <option value="done">เสร็จแล้ว</option>
-            </select></label
+            ><input type="radio" name="status" value="progress" />กำลังทำ</label
+          ><label
+            ><input type="radio" name="status" value="waiting" />รอคนอื่น</label
+          ><label
+            ><input type="radio" name="status" value="done" />เสร็จแล้ว</label
           >
+        </fieldset>
+        <section id="progressSection" class="progress-section" hidden>
+          <div class="update-compose">
+            <label class="sr-only" for="updateText">อัปเดตความคืบหน้า</label>
+            <textarea
+              id="updateText"
+              maxlength="3000"
+              placeholder="วันนี้คืบหน้าอะไรบ้าง ติดอะไร หรือรอใคร"
+            ></textarea>
+            <div class="update-compose-actions">
+              <button type="button" id="addUpdate">เพิ่มอัปเดต</button>
+            </div>
+          </div>
+          <ol
+            id="updateList"
+            class="update-list"
+            aria-label="ประวัติความคืบหน้า"
+          ></ol>
+          <button type="button" class="textbtn" id="showDetails">
+            แก้รายละเอียดงาน
+          </button>
+        </section>
+        <div id="taskDetails">
+          <label
+            >ชื่องาน *<input
+              name="title"
+              maxlength="150"
+              placeholder="เช่น สัมภาษณ์ผู้ใช้งานระบบ"
+              required /></label
+          ><label
+            >โปรเจกต์ (เลือกชื่อเดิม หรือพิมพ์ชื่อเพื่อสร้างใหม่)<input
+              name="project"
+              list="projectOptions"
+              maxlength="100"
+              placeholder="เช่น ระบบจัดการคำสั่งซื้อ"
+          /></label>
+          <div class="twocol">
+            <label>ประเภทงาน<select name="category"></select></label
+            ><label
+              >ความสำคัญ<select name="priority">
+                <option value="normal">ปกติ</option>
+                <option value="high">สูง</option>
+                <option value="low">ต่ำ</option>
+              </select></label
+            >
+          </div>
+          <label
+            >รายละเอียดงาน<textarea
+              name="notes"
+              maxlength="3000"
+              placeholder="โจทย์คืออะไร ตอนนี้รู้อะไรแล้วบ้าง"
+            ></textarea>
+          </label>
+          <div class="twocol">
+            <label
+              >วันที่จะทำ <span class="text-(--muted)">(ไม่บังคับ)</span
+              ><input name="date" type="date"
+            /></label>
+            <label id="dueField" hidden
+              >กำหนดส่ง<input name="dueDate" type="date"
+            /></label>
+          </div>
+          <div class="time-fields" id="timeFields" hidden>
+            <label>เวลาเริ่ม<input name="start" type="time" /></label
+            ><label>เวลาสิ้นสุด<input name="end" type="time" /></label>
+          </div>
+          <p class="editor-links">
+            <button type="button" class="textbtn" id="toggleTime">
+              + ลงเวลาในตาราง</button
+            ><button type="button" class="textbtn" id="toggleDue">
+              + กำหนดส่ง
+            </button>
+          </p>
         </div>
-        <label
-          >วันครบกำหนดส่ง
-          <span class="text-(--muted)">(แยกจากวันที่ลงมือทำ)</span
-          ><input name="dueDate" type="date"
-        /></label>
         <details
           class="bg-(--wash) p-3 rounded-[4px] mb-[15px]"
           id="emailOrigin"
@@ -466,13 +516,6 @@
           <summary>อีเมลต้นทาง</summary>
           <div class="text-[13px] leading-[1.8]" id="emailOriginContent"></div>
         </details>
-        <label
-          >บันทึกเพิ่มเติม<textarea
-            name="notes"
-            maxlength="3000"
-            placeholder="สิ่งที่ต้องเตรียม หรือผลลัพธ์ที่ต้องการ"
-          ></textarea>
-        </label>
         <div id="formMessage" class="error" role="status"></div>
         <div class="actions">
           <button type="button" class="danger" id="delete">ลบงาน</button

@@ -1,4 +1,4 @@
-import type { Category, Project, Followup } from "./workspace";
+import type { Category, Project, Followup, TaskStatus } from "./workspace";
 export const CATS: Record<Category, { label: string }> = {
   meeting: { label: "ประชุม / สัมภาษณ์" },
   requirement: { label: "เก็บ Requirement" },
@@ -18,4 +18,10 @@ export const FOLLOWUP_TYPE: Record<Followup["type"], string> = {
   waiting: "รอข้อมูล / คำตอบ",
   decision: "รอการตัดสินใจ",
   issue: "ปัญหา / ความเสี่ยง",
+};
+export const TASK_STATUS: Record<TaskStatus, string> = {
+  todo: "ยังไม่เริ่ม",
+  progress: "กำลังทำ",
+  waiting: "รอคนอื่น",
+  done: "เสร็จแล้ว",
 };

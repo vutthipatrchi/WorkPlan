@@ -5,7 +5,12 @@ import type {
   EmailSource,
   WorkspaceSnapshot,
 } from "../types/workspace";
-import { CATS, PROJECT_STATUS, FOLLOWUP_TYPE } from "../types/constants";
+import {
+  CATS,
+  PROJECT_STATUS,
+  FOLLOWUP_TYPE,
+  TASK_STATUS,
+} from "../types/constants";
 import { validISODate } from "./date";
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
@@ -29,6 +34,29 @@ export function validEmailSource(v: unknown): v is EmailSource {
     (!v.url || /^https?:\/\//i.test(String(v.url)))
   );
 }
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** Both empty (no time slot), or a valid range within one day. */
+export const validSlot = (start: unknown, end: unknown): boolean =>
+  (start === "" && end === "") ||
+  (typeof start === "string" &&
+    typeof end === "string" &&
+    TIME.test(start) &&
+    TIME.test(end) &&
+    end > start);
+export const validTaskStatus = (value: unknown): boolean =>
+  Object.hasOwn(TASK_STATUS, String(value));
+function validUpdate(u: unknown): boolean {
+  return (
+    isRecord(u) &&
+    required(u, "id", 100) &&
+    text(u, "text", 3000) &&
+    typeof u.at === "string" &&
+    Number.isFinite(Date.parse(u.at)) &&
+    (u.status === undefined || validTaskStatus(u.status)) &&
+    // A note without text is only a record of a status change.
+    (!!(u.text as string).trim() || u.status !== undefined)
+  );
+}
 export function validTask(t: unknown): t is Task {
   return (
     isRecord(t) &&
@@ -37,14 +65,16 @@ export function validTask(t: unknown): t is Task {
     text(t, "project", 100) &&
     text(t, "notes", 3000) &&
     Object.hasOwn(CATS, String(t.category)) &&
-    ["todo", "progress", "done"].includes(String(t.status)) &&
+    validTaskStatus(t.status) &&
     priority(t.priority) &&
-    validISODate(t.date) &&
-    typeof t.start === "string" &&
-    typeof t.end === "string" &&
-    /^([01]\d|2[0-3]):[0-5]\d$/.test(t.start) &&
-    /^([01]\d|2[0-3]):[0-5]\d$/.test(t.end) &&
-    t.end > t.start &&
+    date(t.date) &&
+    // A time slot belongs to a day.
+    (!!t.date || t.start === "") &&
+    validSlot(t.start, t.end) &&
+    (t.updates === undefined ||
+      (Array.isArray(t.updates) &&
+        t.updates.length <= 500 &&
+        t.updates.every(validUpdate))) &&
     (t.dueDate === undefined || date(t.dueDate)) &&
     (t.emailSource === undefined || validEmailSource(t.emailSource)) &&
     (t.projectId === undefined || typeof t.projectId === "string") &&
