@@ -26,7 +26,6 @@
         <button class="nav" data-page="followups">
           เรื่องที่รอ <span class="count" id="followupCount" hidden></span>
         </button>
-        <button class="nav" data-page="line">งานจาก LINE</button>
         <button class="nav" data-page="report">อัปเดต CEO</button>
       </nav>
       <div class="topbar-actions">
@@ -197,83 +196,6 @@
         </div>
         <div id="followupCards"></div>
       </section>
-      <section id="linePage" class="app-page" hidden>
-        <div class="page-heading">
-          <div>
-            <h1>งานจาก LINE</h1>
-            <p id="lineConnection" role="status">กำลังตรวจการเชื่อมต่อ…</p>
-          </div>
-          <div class="page-tools">
-            <button id="lineRefresh">รีเฟรช</button>
-          </div>
-        </div>
-        <p id="lineMessage" role="status" aria-live="polite"></p>
-        <details id="lineSettings" class="line-settings-panel">
-          <summary>ตั้งค่า LINE · กลุ่มและเวลาสรุป</summary>
-          <div class="line-settings-grid">
-            <section class="line-settings">
-              <h3>เวลาสรุปอัตโนมัติ</h3>
-              <form id="lineScheduleForm">
-                <label
-                  >ทุกวัน เวลาไทย (Asia/Bangkok)<input
-                    id="lineTime"
-                    type="time"
-                    value="17:00"
-                    required /></label
-                ><label class="line-check"
-                  ><input
-                    id="lineEnabled"
-                    type="checkbox"
-                    checked
-                  />เปิดสรุปอัตโนมัติ</label
-                ><button type="submit">บันทึกเวลา</button>
-              </form>
-              <p>เปิดแอปและคอมพิวเตอร์ไว้เพื่อรับข้อความและสรุปตามเวลา</p>
-            </section>
-            <section class="line-settings">
-              <h3>กลุ่มที่รับข้อความ</h3>
-              <p>
-                เปิดเฉพาะกลุ่มที่ต้องการ
-                และแจ้งสมาชิกว่าข้อความจะถูกเก็บและส่งให้ AI สรุป
-              </p>
-              <div id="lineGroups"></div>
-            </section>
-            <details class="line-settings">
-              <summary>วิธีเชื่อมต่อ LINE</summary>
-              <p>
-                สร้าง LINE Official Account และเปิด Messaging API จากนั้นตั้งค่า
-                LINE_CHANNEL_SECRET ในไฟล์ .env แล้วเปิดแอปใหม่
-              </p>
-              <p>
-                ตั้ง HTTPS tunnel ไปยังพอร์ตรับ webhook 4778 และใช้เส้นทาง
-                /webhooks/line ใน LINE Developers เปิด Use webhook, Webhook
-                redelivery และ Allow bot to join group chats
-              </p>
-              <p>
-                เชิญบอตเข้ากลุ่ม กดรีเฟรช ตั้งชื่อกลุ่ม และเปิดรับข้อความ
-                เชื่อมต่อ ChatGPT ผ่านเมนูผู้ช่วยก่อนเริ่มสรุป
-              </p>
-              <p>คู่มือฉบับเต็ม: docs/LINE-SETUP-TH.md</p>
-            </details>
-          </div>
-        </details>
-        <div class="line-view-toolbar">
-          <div
-            class="line-view-switch"
-            role="group"
-            aria-label="รูปแบบการตรวจงาน LINE"
-          >
-            <button type="button" id="lineInboxMode" aria-pressed="true">
-              กล่องรับงาน
-            </button>
-            <button type="button" id="lineFocusMode" aria-pressed="false">
-              ตรวจทีละงาน
-            </button>
-          </div>
-          <span id="linePendingCount" role="status"></span>
-        </div>
-        <div id="lineSummaries"></div>
-      </section>
       <section id="reportPage" class="app-page" hidden>
         <div class="page-heading">
           <div>
@@ -326,9 +248,6 @@
       <details class="notification-settings">
         <summary>ตั้งค่าการแจ้งเตือน</summary>
         <form id="notificationSettings">
-          <label
-            ><input type="checkbox" name="line" /> งานจาก LINE รอตรวจ</label
-          >
           <label><input type="checkbox" name="task" /> ก่อนถึงวันส่งงาน</label>
           <label
             >เตือนก่อนวันส่ง
@@ -342,10 +261,6 @@
             >เตือนครั้งเดียวต่อวันส่ง ไม่เตือนซ้ำทุกวัน
             งานที่ไม่ระบุวันส่งจะไม่แจ้งเตือน หากเปิดแอปหลังวันส่ง
             ระบบจะแสดงงานที่ยังไม่เสร็จด้วย</small
-          >
-          <label
-            ><input type="checkbox" name="system" />
-            ระบบสรุปหรือการเชื่อมต่อมีปัญหา</label
           >
           <label
             ><input type="checkbox" name="quiet" />
@@ -366,53 +281,9 @@
         <p id="notificationPermission" role="status"></p>
         <small
           >ต้องเปิด BA Dayplan และเครื่องไว้
-          การพักแท็บของเบราว์เซอร์อาจทำให้เตือนช้า ไม่มีการส่งข้อความเข้ากลุ่ม
-          LINE</small
+          การพักแท็บของเบราว์เซอร์อาจทำให้เตือนช้า</small
         >
       </details>
-    </dialog>
-    <dialog id="lineReview">
-      <form id="lineReviewForm">
-        <div class="dialog-head">
-          <h2>ตรวจงานจาก LINE</h2>
-          <button id="lineReviewClose" type="button" aria-label="ปิด">×</button>
-        </div>
-        <label>ชื่องาน<input name="title" maxlength="150" required /></label>
-        <label
-          >ผู้รับผิดชอบ<input
-            name="owner"
-            maxlength="150"
-            placeholder="ยังไม่ระบุ"
-        /></label>
-        <label>โปรเจกต์<select name="projectId"></select></label>
-        <div class="twocol">
-          <label>วันส่ง<input name="dueDate" type="date" /></label
-          ><label
-            >วันที่จะทำงาน (ไม่บังคับ)<input name="date" type="date"
-          /></label>
-        </div>
-        <div class="twocol">
-          <label>เวลาเริ่ม (ไม่บังคับ)<input name="start" type="time" /></label
-          ><label
-            >เวลาสิ้นสุด (ไม่บังคับ)<input name="end" type="time"
-          /></label>
-        </div>
-        <label
-          >รายละเอียด<textarea
-            name="notes"
-            maxlength="2000"
-            rows="3"
-          ></textarea>
-        </label>
-        <details>
-          <summary>ข้อความที่ใช้อ้างอิง</summary>
-          <p id="lineReviewSource" class="line-text"></p>
-        </details>
-        <p id="lineReviewMessage" role="alert"></p>
-        <button id="lineSaveTask" class="primary" type="submit">
-          ยืนยันเพิ่มลงตาราง
-        </button>
-      </form>
     </dialog>
     <dialog id="editor" class="task-editor">
       <div class="modalhead">

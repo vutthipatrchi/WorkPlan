@@ -10,10 +10,9 @@ const modelSource = await readFile(
   "utf8",
 );
 const modelJs = stripTypeScriptTypes(modelSource);
-const { taskNotices, lineNotices, inQuietHours, defaultSettings } =
-  await import(
-    "data:text/javascript;base64," + Buffer.from(modelJs).toString("base64")
-  );
+const { taskNotices, inQuietHours, defaultSettings } = await import(
+  "data:text/javascript;base64," + Buffer.from(modelJs).toString("base64")
+);
 const reminderNow = new Date("2026-10-28T09:00:00").getTime();
 const reminderTasks = [
   {
@@ -109,39 +108,10 @@ assert.equal(
   inQuietHours(defaultSettings, new Date("2026-10-28T08:00:00")),
   false,
 );
-const noticeSummaries = ["a", "b"].map((id) => ({
-  id,
-  groupName: id,
-  created: "2026-10-28T10:00:00Z",
-  status: "ready",
-  drafts: [{ id, state: "pending" }],
-}));
-assert.equal(lineNotices(noticeSummaries, new Set()).length, 1);
-assert.equal(
-  lineNotices(noticeSummaries, new Set(["line:a", "line:b"])).length,
-  0,
-);
-
 const auth = { async init() {}, account: null };
 const app = await createLocalServer({
   port: 0,
   auth,
-  lineOptions: {
-    summarize: async (messages) => ({
-      answer: "Test fixture",
-      drafts: messages.some((m) => m.text === "ไม่มีงานใหม่")
-        ? []
-        : [
-            {
-              title: "Test fixture requirement LINE",
-              owner: "Test Owner",
-              dueDate: "",
-              notes: "Test fixture",
-              messageIds: messages.map((m) => m.id),
-            },
-          ],
-    }),
-  },
 });
 const windows = [];
 const apiRequests = [];
@@ -155,7 +125,6 @@ const waitFor = async (predicate) => {
 };
 try {
   const response = await fetch(app.origin);
-  const localCookie = response.headers.get("set-cookie").split(";")[0];
   const html = await response.text();
   const entry = html.match(/<script[^>]+src="([^"]+)"/)[1];
   const boot = await (await fetch(app.origin + entry)).text();
@@ -182,15 +151,6 @@ try {
         window.HTMLAnchorElement.prototype.click = function () {};
         window.fetch = async (url, options = {}) => {
           apiRequests.push({ url, options });
-          if (url.startsWith("/api/line"))
-            return fetch(app.origin + url, {
-              ...options,
-              headers: {
-                ...options.headers,
-                Cookie: localCookie,
-                Origin: app.origin,
-              },
-            });
           if (url === "/api/assistant/status")
             return Response.json({
               configured: true,
@@ -271,12 +231,32 @@ try {
   };
   const deadlineWindow = await open(
     JSON.stringify(deadlineSnapshot),
-    JSON.stringify({ settings: { lead: 30 }, notices: [] }),
+    JSON.stringify({
+      settings: { lead: 30, line: true },
+      // Saved by a version that still had the LINE inbox.
+      notices: [
+        {
+          id: "line:2026-10-28T10:00",
+          kind: "line",
+          title: "มีงานจาก LINE รอตรวจ",
+          body: "1 งาน",
+          read: false,
+          resolved: false,
+          created: reminderNow,
+          snoozeUntil: 0,
+        },
+      ],
+    }),
     clock,
   );
   const deadlineState = (w) =>
     JSON.parse(w.localStorage.getItem("ba-dayplan-notifications-v1"));
   assert.equal(deadlineState(deadlineWindow).settings.deadlineLeadDays, 1);
+  assert.equal(deadlineState(deadlineWindow).settings.line, undefined);
+  assert(
+    deadlineState(deadlineWindow).notices.every((n) => n.kind === "task"),
+    "Old LINE notices are dropped",
+  );
   assert.equal(
     deadlineState(deadlineWindow).notices.filter((n) => n.kind === "task")
       .length,
@@ -334,7 +314,7 @@ try {
   );
   completedWindow.close();
   console.log(
-    "PASS: deadline reminder migration, snooze after work start, no daily repeat across reload, and completion resolution.",
+    "PASS: deadline reminder migration, old LINE notices dropped, snooze after work start, no daily repeat across reload, and completion resolution.",
   );
   const legacy = await open(
     JSON.stringify({
@@ -657,267 +637,6 @@ try {
   );
   console.log(
     "PASS: project creation/rename, task linking/completion, progress log/untimed tasks/waiting status/project activity/CEO progress, followups/report, email drafts, AI proposal review/privacy, export/import validation and persistence.",
-  );
-
-  // Exercise the LINE page against the actual local inbox API.
-  const lineEvent = (id) => ({
-    webhookEventId: id,
-    type: "message",
-    timestamp: Date.now(),
-    source: { type: "group", groupId: "ui-group", userId: "ui-sender" },
-    message: {
-      id,
-      type: "text",
-      text: "<img src=x onerror=alert(1)> Test fixture requirement",
-    },
-  });
-  app.lineInbox.receive([lineEvent("discover-ui")]);
-  document.querySelector('[data-page="line"]').click();
-  await waitFor(() => document.querySelector('[data-group="ui-group"]'));
-  assert.equal(document.getElementById("linePage").hidden, false);
-  assert.equal(document.getElementById("schedulePage").hidden, true);
-  const groupForm = document.querySelector('[data-group="ui-group"]');
-  groupForm.elements.namedItem("enabled").checked = true;
-  groupForm.elements.namedItem("name").value = "Test fixture";
-  groupForm.dispatchEvent(
-    new window.Event("submit", { bubbles: true, cancelable: true }),
-  );
-  await waitFor(() => app.lineInbox.snapshot().groups[0].enabled === 1);
-  // Wait for the group's refresh to finish before asking for a new summary.
-  await waitFor(
-    () => document.querySelector('[data-group="ui-group"]') !== groupForm,
-  );
-  app.lineInbox.receive([lineEvent("ui-work")]);
-  app.lineInbox.enqueue("ui-group");
-  await app.lineInbox.drain();
-  document.getElementById("lineRefresh").click();
-  await waitFor(() => document.querySelector("[data-review]"));
-  await waitFor(() => !document.getElementById("notificationCount").hidden);
-  document.getElementById("notificationBell").click();
-  assert.equal(document.getElementById("notificationDialog").open, true);
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  const noticeState = () =>
-    JSON.parse(window.localStorage.getItem("ba-dayplan-notifications-v1"));
-  const lineNotice = noticeState().notices.find((n) => n.kind === "line");
-  assert(lineNotice);
-  document.querySelector("[data-notice-snooze]").click();
-  assert(
-    noticeState().notices.find((n) => n.id === lineNotice.id).snoozeUntil >
-      Date.now(),
-  );
-  document.getElementById("notificationClose").click();
-  document.getElementById("lineRefresh").click();
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.equal(
-    noticeState().notices.filter((n) => n.id === lineNotice.id).length,
-    1,
-  );
-  assert(
-    noticeState().notices.find((n) => n.id === lineNotice.id).snoozeUntil >
-      Date.now(),
-  );
-  document.getElementById("notificationBell").click();
-  document.getElementById("notificationReadAll").click();
-  assert.equal(document.getElementById("notificationCount").hidden, true);
-  const noticeReload = await open(
-    window.localStorage.getItem("ba-dayplan-v1"),
-    window.localStorage.getItem("ba-dayplan-notifications-v1"),
-  );
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  assert.equal(
-    noticeReload.document.getElementById("notificationCount").hidden,
-    true,
-  );
-  const restored = JSON.parse(
-    noticeReload.localStorage.getItem("ba-dayplan-notifications-v1"),
-  ).notices;
-  assert.equal(restored.filter((n) => n.id === lineNotice.id).length, 1);
-  assert.equal(restored.find((n) => n.id === lineNotice.id).read, true);
-  noticeReload.close();
-  document.querySelector("[data-notice-open]").click();
-  assert.equal(document.getElementById("notificationDialog").open, false);
-  assert.equal(document.getElementById("linePage").hidden, false);
-  console.log(
-    "PASS: notification grouping, deadline windows and stable identity, quiet hours, snooze, read state across refresh/reload and opening LINE inbox.",
-  );
-  assert.equal(
-    document.querySelector("#lineSummaries img"),
-    null,
-    "LINE text must be escaped",
-  );
-  const lineCount = data().tasks.length;
-  assert.equal(lineCount, 5, "Summaries never auto-save tasks");
-  document.querySelector("[data-review]").click();
-  await waitFor(() => document.getElementById("lineReview").open);
-  const lineForm = document.getElementById("lineReviewForm");
-  assert.equal(
-    lineForm.elements.namedItem("date").value,
-    "",
-    "Do not invent work date",
-  );
-  assert.equal(lineForm.elements.namedItem("owner").value, "Test Owner");
-  // The work date is optional, but a time slot still needs a day.
-  lineForm.elements.namedItem("start").value = "15:00";
-  submit(window, "lineReviewForm");
-  await waitFor(() =>
-    document
-      .getElementById("lineReviewMessage")
-      .textContent.includes("กรุณาระบุ"),
-  );
-  assert.equal(data().tasks.length, lineCount);
-  lineForm.elements.namedItem("date").value = today;
-  lineForm.elements.namedItem("start").value = "15:00";
-  lineForm.elements.namedItem("end").value = "16:00";
-  submit(window, "lineReviewForm");
-  await waitFor(() => !document.getElementById("lineReview").open);
-  assert.equal(data().tasks.length, lineCount + 1);
-  assert.match(
-    data().tasks.find((t) => t.id.startsWith("line:")).notes,
-    /ผู้รับผิดชอบ: Test Owner/,
-  );
-  assert.equal(
-    app.lineInbox.snapshot().summaries[0].drafts[0].state,
-    "accepted",
-  );
-  document.querySelector('[data-nav="week"]').click();
-  assert.equal(document.getElementById("linePage").hidden, true);
-  assert.equal(document.getElementById("schedulePage").hidden, false);
-  console.log(
-    "PASS: LINE group opt-in, escaped source text, draft review/time needs a day, explicit task save and duplicate prevention.",
-  );
-
-  // Both layouts use the same pending queue, keep selection, and remove handled drafts.
-  app.lineInbox.receive([lineEvent("ui-next-a")]);
-  app.lineInbox.enqueue("ui-group");
-  await app.lineInbox.drain();
-  app.lineInbox.receive([lineEvent("ui-next-b")]);
-  app.lineInbox.enqueue("ui-group");
-  await app.lineInbox.drain();
-  document.querySelector('[data-page="line"]').click();
-  await waitFor(
-    () => document.querySelectorAll(".line-work-item").length === 2,
-  );
-  assert.equal(
-    document.getElementById("lineInboxMode").getAttribute("aria-pressed"),
-    "true",
-  );
-  const queue = [...document.querySelectorAll(".line-work-item")].map(
-    (b) => b.dataset.selectDraft,
-  );
-  document.querySelectorAll(".line-work-item")[1].click();
-  assert.equal(
-    document.querySelector("[data-review]").dataset.review,
-    queue[1],
-  );
-  document.getElementById("lineFocusMode").click();
-  assert.equal(document.querySelector(".line-inbox-layout"), null);
-  assert(document.querySelector(".line-focus-layout"));
-  assert.equal(
-    document.querySelector("[data-review]").dataset.review,
-    queue[1],
-  );
-  document.getElementById("lineRefresh").click();
-  await new Promise((r) => setTimeout(r, 80));
-  assert.equal(
-    document.querySelector("[data-review]").dataset.review,
-    queue[1],
-  );
-  document.querySelector("[data-dismiss]").click();
-  await waitFor(
-    () => document.querySelector("[data-review]")?.dataset.review === queue[0],
-  );
-  assert.equal(data().tasks.length, lineCount + 1, "Skip must not save a task");
-  document.getElementById("lineInboxMode").click();
-  assert.equal(document.querySelectorAll(".line-work-item").length, 1);
-  const remaining = app.lineInbox
-    .snapshot()
-    .summaries.find((s) => s.drafts.some((d) => d.id === queue[0]));
-  app.lineInbox.receive([
-    {
-      webhookEventId: "ui-unsend",
-      type: "unsend",
-      source: { type: "group", groupId: "ui-group" },
-      unsend: { messageId: remaining.messages[0].id },
-    },
-  ]);
-  document.getElementById("lineRefresh").click();
-  await waitFor(() => !document.querySelector("[data-review]"));
-  assert(document.querySelector(".line-empty"));
-  assert(document.querySelector(".line-history"));
-  assert.equal(document.getElementById("lineSettings").open, false);
-  const historyEntries = [...document.querySelectorAll(".line-history-entry")];
-  assert(
-    historyEntries.some((e) => e.textContent.includes("เพิ่มลงตารางแล้ว")),
-  );
-  assert(historyEntries.some((e) => e.textContent.includes("ข้ามแล้ว")));
-  for (const entry of historyEntries) {
-    assert.equal(
-      entry.querySelector('[data-line-detail^="history-summary:"] .line-text')
-        .textContent,
-      "Test fixture",
-    );
-    assert(
-      entry
-        .querySelector('[data-line-detail^="history-source:"] .line-text')
-        .textContent.includes("<img src=x onerror=alert(1)>"),
-    );
-    assert.equal(
-      entry.querySelector("img"),
-      null,
-      "History must escape source text",
-    );
-  }
-  const history = document.querySelector(".line-history");
-  history.open = true;
-  const summaryDetails = history.querySelector(
-    '[data-line-detail^="history-summary:"]',
-  );
-  const sourceDetails = history.querySelector(
-    '[data-line-detail^="history-source:"]',
-  );
-  summaryDetails.open = true;
-  sourceDetails.open = true;
-  // A new empty summary also forces a refresh; opened history must remain open.
-  const noWorkEvent = lineEvent("ui-no-work");
-  noWorkEvent.message.text = "ไม่มีงานใหม่";
-  app.lineInbox.receive([noWorkEvent]);
-  app.lineInbox.enqueue("ui-group");
-  await app.lineInbox.drain();
-  const noWorkSummary = app.lineInbox
-    .snapshot()
-    .summaries.find((s) => s.status === "ready" && !s.drafts.length);
-  assert(noWorkSummary);
-  document.getElementById("lineRefresh").click();
-  await waitFor(() =>
-    document.querySelector(
-      `[data-line-detail="history-source:${noWorkSummary.id}"]`,
-    ),
-  );
-  assert.equal(document.querySelector(".line-history").open, true);
-  for (const key of [
-    summaryDetails.dataset.lineDetail,
-    sourceDetails.dataset.lineDetail,
-  ])
-    assert.equal(
-      document.querySelector(`[data-line-detail="${key}"]`).open,
-      true,
-    );
-  const noWorkHistory = document
-    .querySelector(`[data-line-detail="history-source:${noWorkSummary.id}"]`)
-    .closest(".line-history-entry");
-  assert(noWorkHistory.textContent.includes("ไม่มีงานใหม่ที่ต้องเพิ่มลงตาราง"));
-  assert.equal(
-    noWorkHistory.querySelector(
-      '[data-line-detail^="history-summary:"] .line-text',
-    ).textContent,
-    "Test fixture",
-  );
-  assert.equal(
-    noWorkHistory.querySelector(".line-source .line-text").textContent,
-    "ไม่มีงานใหม่",
-  );
-  console.log(
-    "PASS: LINE inbox/focus modes, selection across refresh, sequential dismissal, revoked-source removal, readable completed/empty-summary history and preserved expanded details.",
   );
 
   const worker = await (await fetch(app.origin + "/sw.js")).text();

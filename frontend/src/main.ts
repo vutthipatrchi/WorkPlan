@@ -1,4 +1,3 @@
-import { initializeLine } from "./features/line/line";
 import { initializeNotifications } from "./features/notifications/notifications";
 import { initializeWorkspace, save } from "./state/workspace";
 import { initializePlanner } from "./features/planner/planner";
@@ -16,7 +15,6 @@ async function start(): Promise<void> {
   initializePlanner();
   initializeEmail();
   initializeProjects();
-  initializeLine();
   initializeAssistant();
   render();
   showPage("projects");

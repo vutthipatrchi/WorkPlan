@@ -12,7 +12,7 @@
     "start": "node --env-file-if-exists=.env backend/server.mjs",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
-    "test": "npm run build && node tests/backend.test.mjs && node tests/line.test.mjs && node tests/frontend.test.mjs",
+    "test": "npm run build && node tests/backend.test.mjs && node tests/frontend.test.mjs",
     "format": "prettier --write frontend/src frontend/index.html backend tests vite.config.mjs tsconfig.json package.json"
   },
   "devDependencies": {

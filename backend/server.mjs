@@ -1,5 +1,4 @@
 import http from "node:http";
-import { LineInbox, createLineSummarizer, startLineWebhook } from "./line.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,7 +73,6 @@ export async function createLocalServer({
   fetcher = fetch,
   openBrowser = false,
   dev = false,
-  lineOptions = {},
 } = {}) {
   await auth.init();
   const session = randomBytes(32).toString("hex"),
@@ -343,38 +341,6 @@ export async function createLocalServer({
         }
         return;
       }
-      if (url === "/api/line" && req.method === "GET") {
-        json({
-          ...lineInbox.snapshot(),
-          configured: Boolean(lineWebhook),
-          webhookPort: lineWebhook?.address()?.port || null,
-        });
-        return;
-      }
-      if (url.startsWith("/api/line/") && req.method === "POST") {
-        try {
-          const input = await body();
-          if (url === "/api/line/schedule") lineInbox.setSchedule(input);
-          else if (url === "/api/line/group") lineInbox.setGroup(input);
-          else if (url === "/api/line/summarize") {
-            const queued = lineInbox.enqueue(input.groupId);
-            void lineInbox.drain();
-            json({ ok: true, queued });
-            return;
-          } else if (url === "/api/line/retry") lineInbox.retry(input.id);
-          else if (url === "/api/line/draft") {
-            json({ draft: lineInbox.draft(input.id, input.state) });
-            return;
-          } else {
-            json({ error: "Not found" }, 404);
-            return;
-          }
-          json({ ok: true });
-        } catch (e) {
-          json({ error: e.message }, 400);
-        }
-        return;
-      }
       if (url.startsWith("/api/")) {
         json({ error: "Not found" }, 404);
         return;
@@ -474,43 +440,9 @@ export async function createLocalServer({
     server.once("error", reject);
     server.listen(port, "127.0.0.1", resolve);
   });
-  const lineInbox = new LineInbox({
-    filename:
-      lineOptions.filename ||
-      (port === 0
-        ? ":memory:"
-        : fileURLToPath(new URL("../data/line-inbox.sqlite", import.meta.url))),
-    summarize: lineOptions.summarize || createLineSummarizer(auth, fetcher),
-    ...(lineOptions.now ? { now: lineOptions.now } : {}),
-  });
-  let lineWebhook;
-  const lineSecret =
-    lineOptions.secret ?? (port === 0 ? "" : process.env.LINE_CHANNEL_SECRET);
-  try {
-    if (lineSecret)
-      lineWebhook = await startLineWebhook(lineInbox, {
-        secret: lineSecret,
-        port: lineOptions.port ?? Number(process.env.LINE_WEBHOOK_PORT || 4778),
-      });
-  } catch (e) {
-    server.close();
-    await lineInbox.close();
-    throw e;
-  }
-  const lineTimer = setInterval(() => lineInbox.tick(), 30000);
-  lineTimer.unref();
-  lineInbox.tick();
-  server.once("close", () => {
-    clearInterval(lineTimer);
-    if (lineWebhook) {
-      lineWebhook.closeAllConnections();
-      lineWebhook.close();
-    }
-    void lineInbox.close();
-  });
   const actual = `http://127.0.0.1:${server.address().port}`;
   if (openBrowser) browser(actual);
-  return { server, origin: actual, auth, lineInbox, lineWebhook };
+  return { server, origin: actual, auth };
 }
 if (
   process.argv[1] &&

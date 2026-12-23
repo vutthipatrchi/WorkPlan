@@ -5,7 +5,6 @@
 @import "./shell.css" layer(app);
 @import "../features/planner/planner.css" layer(app);
 @import "../features/projects/projects.css" layer(app);
-@import "../features/line/line.css" layer(app);
 @import "../features/notifications/notifications.css" layer(app);
 @import "../features/assistant/assistant.css" layer(app);
 @import "tailwindcss/utilities.css" layer(utilities);

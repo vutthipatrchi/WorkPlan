@@ -53,7 +53,7 @@ export function setProjectOptions(select: HTMLSelectElement, first: string) {
 export function showPage(page: string = "schedule") {
   workspaceUI.currentPage = page;
   $("#schedulePage").hidden = page !== "schedule";
-  for (const p of ["projects", "followups", "report", "line"])
+  for (const p of ["projects", "followups", "report"])
     $("#" + p + "Page").hidden = p !== page;
   document.documentElement.scrollTop = 0;
   renderPortfolio();

@@ -6,9 +6,7 @@ import {
   defaultSettings,
   inQuietHours,
   taskNotices,
-  lineNotices,
   type Notice,
-  type LineNoticeSource,
 } from "./model";
 const KEY = "ba-dayplan-notifications-v1";
 const get = <T extends HTMLElement = HTMLElement>(id: string) =>
@@ -16,15 +14,11 @@ const get = <T extends HTMLElement = HTMLElement>(id: string) =>
 export function initializeNotifications() {
   let settings = { ...defaultSettings };
   let notices: Notice[] = [];
-  let summaries: LineNoticeSource[] = [];
-  let busy = false;
-  let failures = 0;
   let storageHealthy = true;
-  let lineLoaded = false;
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || "null");
     if (raw && typeof raw === "object") {
-      for (const key of ["line", "task", "system", "desktop", "quiet"] as const)
+      for (const key of ["task", "desktop", "quiet"] as const)
         if (typeof raw.settings?.[key] === "boolean")
           settings[key] = raw.settings[key];
       if ([1, 3, 7].includes(raw.settings?.deadlineLeadDays))
@@ -38,7 +32,8 @@ export function initializeNotifications() {
             (n: Notice) =>
               n &&
               typeof n.id === "string" &&
-              ["line", "task", "system"].includes(n.kind) &&
+              // Notices of removed kinds saved by older versions are dropped.
+              n.kind === "task" &&
               typeof n.title === "string" &&
               typeof n.body === "string" &&
               typeof n.read === "boolean" &&
@@ -83,7 +78,7 @@ export function initializeNotifications() {
       ? visible
           .map(
             (n) =>
-              `<article class="notification-item ${!n.read && !n.resolved ? "is-unread" : ""}"><div><strong>${esc(n.title)}</strong><p>${esc(n.body)}</p><small>${esc(new Date(n.created).toLocaleString("th-TH"))}${n.resolved ? " · จัดการแล้ว" : n.snoozeUntil > now ? " · เตือนอีกครั้ง " + esc(new Date(n.snoozeUntil).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })) : n.read ? " · อ่านแล้ว" : ""}</small></div><div class="notification-actions">${!n.resolved ? `<button data-notice-open="${esc(n.id)}">${n.kind === "task" ? "เปิดงาน" : n.id === "system:connection" ? "ตรวจการเชื่อมต่อ" : "เปิดงานจาก LINE"}</button><button data-notice-snooze="${esc(n.id)}">เตือนอีก 10 นาที</button>` : ""}${!n.read ? `<button data-notice-read="${esc(n.id)}">อ่านแล้ว</button>` : ""}</div></article>`,
+              `<article class="notification-item ${!n.read && !n.resolved ? "is-unread" : ""}"><div><strong>${esc(n.title)}</strong><p>${esc(n.body)}</p><small>${esc(new Date(n.created).toLocaleString("th-TH"))}${n.resolved ? " · จัดการแล้ว" : n.snoozeUntil > now ? " · เตือนอีกครั้ง " + esc(new Date(n.snoozeUntil).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })) : n.read ? " · อ่านแล้ว" : ""}</small></div><div class="notification-actions">${!n.resolved ? `<button data-notice-open="${esc(n.id)}">เปิดงาน</button><button data-notice-snooze="${esc(n.id)}">เตือนอีก 10 นาที</button>` : ""}${!n.read ? `<button data-notice-read="${esc(n.id)}">อ่านแล้ว</button>` : ""}</div></article>`,
           )
           .join("")
       : '<p class="empty">ยังไม่มีการแจ้งเตือน</p>';
@@ -94,14 +89,11 @@ export function initializeNotifications() {
     persist();
     render();
     dialog.close();
-    if (n.kind === "task") {
-      const task = workspace.tasks.find((t) => t.id === n.taskId);
-      if (task) {
-        showPage("schedule");
-        openEditor(task.id);
-      }
-    } else
-      document.querySelector<HTMLButtonElement>('[data-page="line"]')?.click();
+    const task = workspace.tasks.find((t) => t.id === n.taskId);
+    if (task) {
+      showPage("schedule");
+      openEditor(task.id);
+    }
   }
   function desktop(n: Notice) {
     if (
@@ -125,23 +117,14 @@ export function initializeNotifications() {
   }
   function update() {
     const now = Date.now();
-    const candidates = [
-      ...taskNotices(workspace.tasks, now, settings.deadlineLeadDays),
-      ...lineNotices(summaries, new Set(workspace.tasks.map((t) => t.id))),
-    ];
-    if (failures >= 3)
-      candidates.push({
-        id: "system:connection",
-        kind: "system",
-        title: "ติดต่อระบบ LINE ไม่ได้",
-        body: "ตรวจว่าเซิร์ฟเวอร์ BA Dayplan ยังเปิดอยู่ ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ",
-      });
+    const candidates = taskNotices(
+      workspace.tasks,
+      now,
+      settings.deadlineLeadDays,
+    );
     const active = new Set(candidates.map((n) => n.id));
     for (const n of notices) {
-      if (
-        !active.has(n.id) &&
-        (n.kind === "task" || lineLoaded || n.id === "system:connection")
-      ) {
+      if (!active.has(n.id)) {
         n.resolved = true;
         n.snoozeUntil = 0;
         continue;
@@ -174,29 +157,8 @@ export function initializeNotifications() {
     persist();
     render();
   }
-  async function poll() {
-    if (busy) return;
-    busy = true;
-    try {
-      const response = await fetch("/api/line", {
-        cache: "no-store",
-        signal: AbortSignal.timeout(10000),
-      });
-      if (!response.ok) throw Error();
-      const result = await response.json();
-      if (!Array.isArray(result.summaries)) throw Error();
-      summaries = result.summaries;
-      lineLoaded = true;
-      failures = 0;
-    } catch {
-      failures++;
-    } finally {
-      busy = false;
-      update();
-    }
-  }
   const form = get<HTMLFormElement>("notificationSettings");
-  for (const key of ["line", "task", "system", "quiet"] as const)
+  for (const key of ["task", "quiet"] as const)
     (form.elements.namedItem(key) as HTMLInputElement).checked = settings[key];
   for (const key of ["deadlineLeadDays", "quietStart", "quietEnd"] as const)
     (form.elements.namedItem(key) as HTMLInputElement).value = String(
@@ -233,7 +195,7 @@ export function initializeNotifications() {
   };
   form.onsubmit = (e) => {
     e.preventDefault();
-    for (const key of ["line", "task", "system", "quiet"] as const)
+    for (const key of ["task", "quiet"] as const)
       settings[key] = (
         form.elements.namedItem(key) as HTMLInputElement
       ).checked;
@@ -249,7 +211,6 @@ export function initializeNotifications() {
   get("notificationBell").onclick = () => {
     update();
     dialog.showModal();
-    void poll();
   };
   get("notificationClose").onclick = () => dialog.close();
   get("notificationReadAll").onclick = () => {
@@ -275,35 +236,18 @@ export function initializeNotifications() {
       render();
     }
   };
-  const lineChanged = (e: Event) => {
-    const detail = (e as CustomEvent).detail;
-    if (Array.isArray(detail?.summaries)) {
-      summaries = detail.summaries;
-      lineLoaded = true;
-      failures = 0;
-      update();
-    }
-  };
-  window.addEventListener("dayplan:line-updated", lineChanged);
   const wake = () => {
-    if (!document.hidden) {
-      update();
-      void poll();
-    }
+    if (!document.hidden) update();
   };
   document.addEventListener("visibilitychange", wake);
   const timer = window.setInterval(update, 30000);
-  const network = window.setInterval(() => void poll(), 60000);
   window.addEventListener(
     "pagehide",
     () => {
       clearInterval(timer);
-      clearInterval(network);
       document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("dayplan:line-updated", lineChanged);
     },
     { once: true },
   );
   update();
-  void poll();
 }

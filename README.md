@@ -14,14 +14,14 @@ Stop the previous server before changing between development and normal use. Bot
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Local backend with Vite middleware and automatic page reload |
-| `npm run typecheck` | Strict TypeScript checks for all frontend modules |
-| `npm run build` | Type-check and generate production files in dist/ |
-| `npm start` | Serve the production build at port 4777 |
-| `npm test` | Build, backend tests, and simulated DOM integration tests |
-| `npm run format` | Format frontend source and configuration |
+| Command             | Purpose                                                      |
+| ------------------- | ------------------------------------------------------------ |
+| `npm run dev`       | Local backend with Vite middleware and automatic page reload |
+| `npm run typecheck` | Strict TypeScript checks for all frontend modules            |
+| `npm run build`     | Type-check and generate production files in dist/            |
+| `npm start`         | Serve the production build at port 4777                      |
+| `npm test`          | Build, backend tests, and simulated DOM integration tests    |
+| `npm run format`    | Format frontend source and configuration                     |
 
 ## Structure
 
@@ -50,7 +50,3 @@ All frontend features are TypeScript ES modules checked in strict mode. There is
 Development unregisters this app's offline worker and clears only its caches, leaving localStorage unchanged. Production generates a versioned offline shell including all build assets. After a production update, close all WorkPlan tabs and reopen so a waiting worker can activate.
 
 Tests use simulated DOM and fake AI responses; real browser layout and real account sign-in still need manual verification. See [Thai usage guide](docs/README-TH.md) for the existing features and data handling.
-
-## LINE inbox
-
-Receive LINE group text, summarize daily at 17:00 Asia/Bangkok, and review drafts before adding tasks. See [Thai setup guide](docs/LINE-SETUP-TH.md) for Channel secret, HTTPS webhook, group opt-in, storage, and migration. LINE inbox data uses local SQLite; existing planner data remains in browser storage.

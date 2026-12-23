@@ -1,5 +1,5 @@
 import type { Task } from "../../types/workspace";
-export type NoticeKind = "line" | "task" | "system";
+export type NoticeKind = "task";
 export type Notice = {
   id: string;
   kind: NoticeKind;
@@ -12,9 +12,7 @@ export type Notice = {
   resolved: boolean;
 };
 export type NoticeSettings = {
-  line: boolean;
   task: boolean;
-  system: boolean;
   desktop: boolean;
   deadlineLeadDays: number;
   quiet: boolean;
@@ -22,9 +20,7 @@ export type NoticeSettings = {
   quietEnd: string;
 };
 export const defaultSettings: NoticeSettings = {
-  line: true,
   task: true,
-  system: true,
   desktop: false,
   deadlineLeadDays: 1,
   quiet: true,
@@ -68,48 +64,4 @@ export function taskNotices(
         },
       ];
     });
-}
-export type LineNoticeSource = {
-  id: string;
-  created: string;
-  status: string;
-  groupName: string;
-  drafts: { id: string; state: string }[];
-};
-export function lineNotices(
-  summaries: LineNoticeSource[],
-  savedIds: Set<string>,
-) {
-  const rounds = new Map<string, { count: number; groups: Set<string> }>();
-  const result: Omit<
-    Notice,
-    "read" | "created" | "snoozeUntil" | "resolved"
-  >[] = [];
-  for (const s of summaries) {
-    if (s.status === "error")
-      result.push({
-        id: "error:" + s.id,
-        kind: "system",
-        title: "สรุป LINE ไม่สำเร็จ",
-        body: s.groupName + " · ตรวจการเชื่อมต่อผู้ช่วย AI แล้วลองสรุปใหม่",
-      });
-    if (s.status !== "ready") continue;
-    const count = s.drafts.filter(
-      (d) => d.state === "pending" && !savedIds.has("line:" + d.id),
-    ).length;
-    if (!count) continue;
-    const key = "line:" + s.created.slice(0, 16);
-    const round = rounds.get(key) || { count: 0, groups: new Set<string>() };
-    round.count += count;
-    round.groups.add(s.groupName);
-    rounds.set(key, round);
-  }
-  for (const [id, r] of rounds)
-    result.push({
-      id,
-      kind: "line",
-      title: "มีงานจาก LINE รอตรวจ",
-      body: r.count + " งาน · " + [...r.groups].join(", "),
-    });
-  return result;
 }
