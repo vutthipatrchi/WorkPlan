@@ -10,15 +10,11 @@ const sameName = (a: string, b: string): boolean =>
 
 export const isMember = (p: Project, name: string): boolean =>
   (p.members || []).some((m) => sameName(m.name, name));
-/** Names in one role, as text: "คุณเอ, คุณบี (ฝ่ายบัญชี)". */
-export const membersText = (
-  p: Project,
-  role: MemberRole,
-  withNote = false,
-): string =>
+/** Names in one role, as text: "คุณเอ, คุณบี". */
+export const membersText = (p: Project, role: MemberRole): string =>
   (p.members || [])
     .filter((m) => m.role === role)
-    .map((m) => m.name + (withNote && m.note ? ` (${m.note})` : ""))
+    .map((m) => m.name)
     .join(", ");
 /** Adds or replaces a member. A project has one main owner, so the previous
     one stays on as support. */

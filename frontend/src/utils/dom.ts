@@ -50,9 +50,6 @@ type Form_followupForm = HTMLFormElement & {
     resolution: HTMLTextAreaElement;
   };
 };
-type Form_aiChatForm = HTMLFormElement & {
-  elements: HTMLFormControlsCollection & {};
-};
 interface Elements {
   "#schedulePage": HTMLElement;
   "#fromEmail": HTMLButtonElement;
@@ -145,23 +142,6 @@ interface Elements {
   "#followupForm": Form_followupForm;
   "#followupMessage": HTMLElement;
   "#deleteFollowup": HTMLButtonElement;
-  "#aiBackdrop": HTMLButtonElement;
-  "#aiPanel": HTMLElement;
-  "#closeAI": HTMLButtonElement;
-  "#aiStatus": HTMLElement;
-  "#refreshAI": HTMLButtonElement;
-  "#loginAI": HTMLButtonElement;
-  "#logoutAI": HTMLButtonElement;
-  "#aiModel": HTMLSelectElement;
-  "#aiContextSelect": HTMLSelectElement;
-  "#aiContextCount": HTMLElement;
-  "#aiContextPreview": HTMLElement;
-  "#aiConversation": HTMLElement;
-  "#aiError": HTMLElement;
-  "#aiChatForm": Form_aiChatForm;
-  "#aiPrompt": HTMLTextAreaElement;
-  "#clearAI": HTMLButtonElement;
-  "#sendAI": HTMLButtonElement;
 }
 export function $<K extends keyof Elements>(selector: K): Elements[K];
 export function $(selector: string): HTMLElement;
@@ -212,8 +192,6 @@ export function esc(value: unknown): string {
   };
   return String(value ?? "").replace(/[&<>"']/g, (c) => chars[c]);
 }
-export const errorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 /** Re-rendering replaces nodes; put keyboard focus back on the same control. */
 export function keepFocus(update: () => void): void {
   const active = document.activeElement;

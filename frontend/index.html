@@ -51,26 +51,6 @@
           ><span class="wide-label">จากอีเมล</span>
         </button>
         <button
-          type="button"
-          class="quiet ai-open-button"
-          title="ผู้ช่วยวิเคราะห์"
-          aria-label="ผู้ช่วยวิเคราะห์"
-        >
-          <svg
-            class="ui-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4 5h16v11H11l-5 4v-4H4z" />
-            <path d="M8 10.5h8" /></svg
-          ><span class="wide-label">ผู้ช่วย</span>
-        </button>
-        <button
           id="notificationBell"
           class="quiet"
           type="button"
@@ -117,8 +97,7 @@
             </p>
             <p>
               ย้ายข้อมูลจาก BA Dayplan เดิม: ส่งออกจากเว็บเดิม
-              แล้วกดนำเข้าข้อมูลที่นี่ บทสนทนา AI เดิมใน ChatGPT
-              ไม่ถูกนำเข้ามาด้วย
+              แล้วกดนำเข้าข้อมูลที่นี่
             </p>
           </div>
         </details>
@@ -709,91 +688,6 @@
         </div>
       </form>
     </dialog>
-    <button id="aiBackdrop" hidden aria-label="ปิดผู้ช่วย AI"></button>
-    <section id="aiPanel" role="region" aria-label="ผู้ช่วย AI" hidden>
-      <div class="ai-header">
-        <div>
-          <h2>ผู้ช่วยวิเคราะห์</h2>
-        </div>
-        <button id="closeAI" class="close" aria-label="ปิดผู้ช่วย AI">×</button>
-      </div>
-      <div class="ai-status-row">
-        <span id="aiStatus" role="status">กำลังตรวจการเชื่อมต่อ…</span
-        ><button id="refreshAI" class="textbtn">ตรวจอีกครั้ง</button>
-      </div>
-      <div class="local-auth">
-        <p>ใช้สิทธิ์ ChatGPT plan ตามขีดจำกัดบัญชี ไม่ใช้เครดิต API</p>
-        <div class="local-auth-actions">
-          <button id="loginAI" class="primary">Continue with ChatGPT</button
-          ><button id="logoutAI" hidden>ออกจากระบบ</button
-          ><a
-            href="https://chatgpt.com/settings/usage"
-            target="_blank"
-            rel="noopener noreferrer"
-            >ดูการใช้งาน ↗</a
-          >
-        </div>
-        <label
-          >โมเดลในบัญชี<select id="aiModel" aria-label="เลือกโมเดล">
-            <option value="">เชื่อมต่อ ChatGPT ก่อน</option>
-          </select></label
-        >
-      </div>
-      <div class="ai-context">
-        <label
-          >ข้อมูลที่ใช้ประกอบคำตอบ<select id="aiContextSelect">
-            <option value="none">เฉพาะข้อความที่พิมพ์</option>
-            <option value="all">ทุกโปรเจกต์ในพื้นที่ทำงาน</option>
-          </select></label
-        >
-        <p id="aiContextCount"></p>
-        <details>
-          <summary>ดูข้อมูลที่จะส่งให้ AI</summary>
-          <pre id="aiContextPreview"></pre>
-        </details>
-      </div>
-      <div id="aiConversation" aria-live="polite" aria-relevant="additions">
-        <div class="ai-welcome">
-          <h3>ต้องการวิเคราะห์เรื่องใด?</h3>
-          <p>เลือกข้อมูลประกอบ แล้วพิมพ์คำถาม หรือเริ่มจากหัวข้อด้านล่าง</p>
-          <div class="ai-prompts">
-            <button
-              data-ai-prompt="ช่วยวิเคราะห์โจทย์โปรเจกต์ที่เลือก ว่ายังขาดข้อมูลอะไรและควรถามใครบ้าง"
-            >
-              ทำโจทย์ให้ชัด</button
-            ><button
-              data-ai-prompt="ช่วยเสนองานย่อยสำหรับโปรเจกต์ที่เลือก พร้อมร่างงานให้ฉันตรวจ ก่อนนำลงตาราง อย่ากำหนดวันที่หากยังไม่มีข้อมูล"
-            >
-              แตกงานในโปรเจกต์</button
-            ><button
-              data-ai-prompt="ช่วยร่างอัปเดต CEO จากข้อมูลที่เลือก แยกสิ่งที่เสร็จ ผลลัพธ์ เรื่องที่รอการตัดสินใจ และแผนถัดไป"
-            >
-              ร่างอัปเดต CEO
-            </button>
-          </div>
-        </div>
-      </div>
-      <div id="aiError" role="alert" hidden></div>
-      <form id="aiChatForm">
-        <label class="sr-only" for="aiPrompt">คำถามถึงผู้ช่วย AI</label
-        ><textarea
-          id="aiPrompt"
-          maxlength="6000"
-          placeholder="พิมพ์โจทย์ วางอีเมล หรือถามเกี่ยวกับโปรเจกต์…"
-          rows="3"
-          required
-        ></textarea>
-        <div class="ai-compose-actions">
-          <span>ตอบจากข้อมูลที่คุณเลือก<br />บทสนทนาอยู่เฉพาะหน้าต่างนี้</span
-          ><button type="button" id="clearAI" class="textbtn">ล้าง</button
-          ><button id="sendAI" class="primary" disabled>ส่งคำถาม</button>
-        </div>
-        <p class="ai-disclosure">
-          เมื่อกดส่ง ข้อความ บทสนทนาล่าสุด และข้อมูลที่เลือกจะส่งให้ OpenAI
-          ข้อเสนอยังไม่เปลี่ยนตารางจนกว่าคุณจะตรวจและบันทึก
-        </p>
-      </form>
-    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

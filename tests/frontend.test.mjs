@@ -108,13 +108,9 @@ assert.equal(
   inQuietHours(defaultSettings, new Date("2026-10-28T08:00:00")),
   false,
 );
-const auth = { async init() {}, account: null };
-const app = await createLocalServer({
-  port: 0,
-  auth,
-});
+const app = await createLocalServer({ port: 0 });
 const windows = [];
-const apiRequests = [];
+const requests = [];
 const downloads = [];
 const waitFor = async (predicate) => {
   for (let i = 0; i < 100; i++) {
@@ -149,31 +145,8 @@ try {
         };
         window.URL.revokeObjectURL = () => {};
         window.HTMLAnchorElement.prototype.click = function () {};
-        window.fetch = async (url, options = {}) => {
-          apiRequests.push({ url, options });
-          if (url === "/api/assistant/status")
-            return Response.json({
-              configured: true,
-              account: "test@example.invalid",
-              models: [{ slug: "test-model", name: "Test model" }],
-            });
-          if (url === "/api/assistant")
-            return Response.json({
-              answer: "ร่างงานสำหรับตรวจสอบ",
-              drafts: [
-                {
-                  title: "AI draft integration test",
-                  projectId: "",
-                  category: "analysis",
-                  dueDate: "",
-                  date: "",
-                  start: "09:00",
-                  end: "10:00",
-                  notes: "",
-                  priority: "normal",
-                },
-              ],
-            });
+        window.fetch = async (url) => {
+          requests.push(String(url));
           throw Error("Unexpected test request: " + url);
         };
         window.HTMLDialogElement.prototype.showModal = function () {
@@ -791,35 +764,9 @@ try {
   document.getElementById("saveEmailDrafts").click();
   assert.equal(data().tasks.length, 4);
   assert.equal(data().tasks.filter((t) => t.emailSource).length, 3);
-  document.querySelector(".ai-open-button").click();
-  await waitFor(() => !document.getElementById("sendAI").disabled);
-  const contextSelect = document.getElementById("aiContextSelect");
-  contextSelect.value = "all";
-  contextSelect.dispatchEvent(new window.Event("change", { bubbles: true }));
-  document.getElementById("aiPrompt").value = "ช่วยเสนองาน";
-  submit(window, "aiChatForm");
-  await waitFor(() => document.querySelector("[data-ai-review]"));
-  const request = JSON.parse(
-    apiRequests.find((r) => r.url === "/api/assistant").options.body,
-  );
-  assert(request.context.projects.length > 0);
-  assert(!JSON.stringify(request.context).includes("emailSource"));
-  assert.match(request.context.projects[0].progress, /Met the CFO/);
-  assert.equal(request.context.projects[0].updates, undefined);
-  assert.equal(request.context.projects[0].owner, "Person <B> (Accounting)");
-  assert.equal(
-    data().tasks.length,
-    4,
-    "AI proposals must not be saved automatically",
-  );
-  document.querySelector("[data-ai-review]").click();
-  form.elements.namedItem("date").value = today;
-  submit(window, "taskForm");
-  assert.equal(data().tasks.length, 5);
-  assert(data().tasks.some((t) => t.title === "AI draft integration test"));
   document.getElementById("export").click();
   const backup = await downloads.at(-1).text();
-  assert.equal(JSON.parse(backup).tasks.length, 5);
+  assert.equal(JSON.parse(backup).tasks.length, 4);
   assert.equal(JSON.parse(backup).projects[0].updates.length, 1);
   assert.equal(JSON.parse(backup).projects[0].members.length, 1);
   const beforeInvalid = window.localStorage.getItem("ba-dayplan-v1");
@@ -844,10 +791,11 @@ try {
   const finalWindow = await open(window.localStorage.getItem("ba-dayplan-v1"));
   assert.equal(
     JSON.parse(finalWindow.localStorage.getItem("ba-dayplan-v1")).tasks.length,
-    5,
+    4,
   );
+  assert.deepEqual(requests, [], "The app sends nothing anywhere");
   console.log(
-    "PASS: project creation/rename, task linking/completion, progress log/untimed tasks/waiting status/project notes/members/dashboard/quick to-dos/finish times, followups/report, email drafts, AI proposal review/privacy, export/import validation and persistence.",
+    "PASS: project creation/rename, task linking/completion, progress log/untimed tasks/waiting status/project notes/members/dashboard/quick to-dos/finish times, followups/report, email drafts, no network requests, export/import validation and persistence.",
   );
 
   const worker = await (await fetch(app.origin + "/sw.js")).text();
@@ -896,33 +844,16 @@ try {
   app.server.closeAllConnections();
   await new Promise((resolve) => app.server.close(resolve));
 }
-const dev = await createLocalServer({ port: 0, auth, dev: true });
+const dev = await createLocalServer({ port: 0, dev: true });
 try {
   const response = await fetch(dev.origin);
   assert.match(await response.text(), /@vite\/client/);
-  const cookie = response.headers.get("set-cookie").split(";")[0];
   const main = await fetch(dev.origin + "/src/main.ts");
   assert.equal(main.status, 200);
   assert.match(main.headers.get("content-type"), /javascript/);
-  assert.equal(
-    (
-      await fetch(dev.origin + "/api/assistant/status", {
-        headers: { Cookie: cookie },
-      })
-    ).status,
-    200,
-  );
-  assert.equal(
-    (
-      await fetch(dev.origin + "/api/assistant", {
-        method: "POST",
-        headers: { Cookie: cookie, Origin: "https://other.invalid" },
-      })
-    ).status,
-    403,
-  );
+  assert.equal((await fetch(dev.origin, { method: "POST" })).status, 405);
   console.log(
-    "PASS: same-origin Vite development HTML, TypeScript transform, API session and origin guards.",
+    "PASS: same-origin Vite development HTML, TypeScript transform, read-only requests.",
   );
 } finally {
   dev.server.closeAllConnections();

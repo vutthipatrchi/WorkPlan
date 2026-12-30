@@ -5,6 +5,6 @@ $link = $shell.CreateShortcut((Join-Path $desktop 'BA Dayplan.lnk'))
 $link.TargetPath = Join-Path $root 'Start-BA-Dayplan.cmd'
 $link.WorkingDirectory = $root
 $link.IconLocation = Join-Path $root 'frontend\public\icons\app.ico'
-$link.Description = 'BA Dayplan - local workspace with ChatGPT plan'
+$link.Description = 'BA Dayplan - local workspace'
 $link.Save()
 Write-Host 'Created BA Dayplan shortcut on Desktop.'

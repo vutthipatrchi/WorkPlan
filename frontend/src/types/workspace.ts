@@ -85,10 +85,6 @@ export interface WorkspaceSnapshot {
   followups: Followup[];
   sample: boolean;
 }
-export type TaskDraft = Pick<
-  Task,
-  "title" | "category" | "date" | "start" | "end" | "notes" | "priority"
-> & { projectId: string; dueDate: string };
 export interface EmailDraft {
   title: string;
   category: Category;
@@ -97,9 +93,4 @@ export interface EmailDraft {
   start: string;
   end: string;
   selected: boolean;
-}
-export interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-  drafts?: TaskDraft[];
 }

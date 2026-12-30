@@ -258,22 +258,6 @@
     order: 2;
   }
 }
-/* The assistant takes 420px beside the page, which leaves one column too. */
-@media (min-width: 1181px) and (max-width: 1700px) {
-  .ai-open .detail-body {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-  .ai-open :is(.detail-main, .detail-side) {
-    display: contents;
-  }
-  .ai-open .project-notes {
-    order: 1;
-  }
-  .ai-open :is(.facts, .detail-links) {
-    order: 2;
-  }
-}
 @media (max-width: 820px) {
   .split {
     display: block;

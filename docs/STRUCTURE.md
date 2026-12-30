@@ -25,14 +25,10 @@ frontend/
     │   ├── dashboard/
     │   │   ├── dashboard.ts       สัดส่วนต่อคน และใครดูแลโปรเจกต์ไหน
     │   │   └── dashboard.css
-    │   ├── assistant/
-    │   │   ├── assistant.ts       แชตและตรวจร่างงานจาก AI
-    │   │   └── assistant.css
     │   └── email/
     │       └── email.ts           สร้างร่างงานจากข้อความอีเมล
     ├── components/                dialog และ toast ที่ใช้ร่วมกัน
     ├── services/
-    │   ├── api.ts                 ติดต่อ backend และตรวจคำตอบ
     │   └── storage.ts             อ่าน–เขียน localStorage
     ├── state/
     │   └── workspace.ts           ข้อมูลงานและสถานะหน้าจอร่วมกัน
@@ -52,7 +48,7 @@ frontend/
 2. main.ts โหลดข้อมูลเข้า state แล้วเรียก initialize ของแต่ละฟีเจอร์เพื่อผูก event handlers
 3. เมื่อกดบันทึก ฟีเจอร์ตรวจข้อมูลและแก้ workspace จากนั้นเรียก save และ render หน้าจอที่เกี่ยวข้อง
 4. services/storage.ts เก็บข้อมูลโดยใช้ key เดิม ba-dayplan-v1
-5. ผู้ช่วย AI เรียก backend ผ่าน services/api.ts เท่านั้น ข้อเสนองานยังต้องตรวจและกดบันทึกเอง
+5. หน้าเว็บไม่ส่งข้อมูลไปที่ใด backend มีหน้าที่เปิดไฟล์ของแอปให้เครื่องนี้เท่านั้น
 
 state/workspace.ts มี workspace สำหรับ tasks/projects/followups/sample และ workspaceUI สำหรับ anchor/mode/todayOnly/currentPage ไม่มีระบบ reactive อัตโนมัติ ผู้พัฒนาต้องเรียก render หลังเปลี่ยนข้อมูล
 
@@ -63,7 +59,7 @@ state/workspace.ts มี workspace สำหรับ tasks/projects/followups/
 - เพิ่มพฤติกรรมตาราง: features/planner/planner.ts
 - เปลี่ยนวิธีแสดงรายการงาน: features/planner/planner-view.ts
 - เพิ่ม field ของข้อมูล: types/workspace.ts แล้วแก้ฟอร์มและ utils/validation.ts ให้สอดคล้องกัน
-- เพิ่ม endpoint: services/api.ts และ backend/
+- เพิ่ม endpoint: backend/server.mjs
 - เปลี่ยนการบันทึกข้อมูล: services/storage.ts
 - เปลี่ยนสีหรือระยะห่างร่วมกัน: styles/ หรือ Tailwind classes ใน HTML/templates
 
@@ -79,8 +75,8 @@ styles/app.css เป็นจุดรวม CSS โดยเรียง theme
 
 ## ส่วนอื่นของโปรเจกต์
 
-- backend/: HTTP server, OAuth และคำสั่งสำหรับ AI
-- tests/: ทดสอบ backend และ DOM จำลอง ครอบคลุมงาน โปรเจกต์ อีเมล AI สำรองข้อมูล และออฟไลน์
+- backend/: HTTP server สำหรับเปิดแอปบนเครื่องนี้
+- tests/: ทดสอบ backend และ DOM จำลอง ครอบคลุมงาน โปรเจกต์ อีเมล สำรองข้อมูล และออฟไลน์
 - scripts/windows/: ตัวช่วยสร้าง Desktop shortcut
 - docs/: คู่มือ
 - dist/: ผล build สร้างใหม่ได้ ไม่แก้โดยตรงและไม่เก็บใน Git

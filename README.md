@@ -10,7 +10,7 @@ Requires Node.js 22.13+ (or a newer supported release).
 2. Run `npm run dev` to develop at http://127.0.0.1:4777.
 3. For normal use: `npm run build`, then `npm start` or double-click `Start-BA-Dayplan.cmd`.
 
-Stop the previous server before changing between development and normal use. Both modes use port 4777 so the existing browser data and OAuth callback keep their original origin. Use the same browser profile as before. Export a backup from the app before testing changes with important data.
+Stop the previous server before changing between development and normal use. Both modes use port 4777 so the existing browser data keeps its original origin. Use the same browser profile as before. Export a backup from the app before testing changes with important data.
 
 ## Commands
 
@@ -27,9 +27,9 @@ Stop the previous server before changing between development and normal use. Bot
 
 - `frontend/index.html`: page markup.
 - `frontend/src/main.ts`: app composition and feature initialization.
-- `frontend/src/features/`: planner, projects, assistant, and email modules; views and feature CSS live alongside controllers.
+- `frontend/src/features/`: planner, projects, dashboard, email, and notification modules; views and feature CSS live alongside controllers.
 - `frontend/src/components/`: reusable dialog and toast helpers.
-- `frontend/src/services/`: typed API and storage boundaries.
+- `frontend/src/services/`: typed storage boundary.
 - `frontend/src/state/workspace.ts`: shared workspace data and UI state.
 - `frontend/src/types/` and `utils/`: domain models, constants, dates, DOM helpers, and validation.
 - `frontend/src/styles/`: global styling and Tailwind entry.
@@ -45,8 +45,8 @@ See [project structure](docs/STRUCTURE.md) for the full tree and where to make c
 
 ## Module architecture
 
-All frontend features are TypeScript ES modules checked in strict mode. There is no classic-script loader or window.workplanStorage bridge. Shared workspace data lives in one state module; event handlers update it and explicitly render affected views. Existing localStorage keys, backup JSON format, and API routes are preserved. Persisted data is validated before startup; invalid data is left untouched instead of being replaced with sample tasks.
+All frontend features are TypeScript ES modules checked in strict mode. There is no classic-script loader or window.workplanStorage bridge. Shared workspace data lives in one state module; event handlers update it and explicitly render affected views. Existing localStorage keys and backup JSON format are preserved. The backend only serves the app to this computer; there is no API and no data leaves the browser. Persisted data is validated before startup; invalid data is left untouched instead of being replaced with sample tasks.
 
 Development unregisters this app's offline worker and clears only its caches, leaving localStorage unchanged. Production generates a versioned offline shell including all build assets. After a production update, close all WorkPlan tabs and reopen so a waiting worker can activate.
 
-Tests use simulated DOM and fake AI responses; real browser layout and real account sign-in still need manual verification. See [Thai usage guide](docs/README-TH.md) for the existing features and data handling.
+Tests use a simulated DOM; real browser layout still needs manual verification. See [Thai usage guide](docs/README-TH.md) for the existing features and data handling.

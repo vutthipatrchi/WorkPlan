@@ -7,7 +7,6 @@
 @import "../features/projects/projects.css" layer(app);
 @import "../features/dashboard/dashboard.css" layer(app);
 @import "../features/notifications/notifications.css" layer(app);
-@import "../features/assistant/assistant.css" layer(app);
 @import "tailwindcss/utilities.css" layer(utilities);
 
 /* Explicit paths work with the backend's Vite middleware and production builds. */

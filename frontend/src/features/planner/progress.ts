@@ -1,9 +1,4 @@
-import type {
-  Task,
-  TaskStatus,
-  TaskUpdate,
-  Update,
-} from "../../types/workspace";
+import type { Task, TaskStatus, TaskUpdate } from "../../types/workspace";
 import { TASK_STATUS } from "../../types/constants";
 import { addDays, fmt, localDate } from "../../utils/date";
 import { esc } from "../../utils/dom";
@@ -38,15 +33,6 @@ export function recordProgress(
 /** The newest update that has words, not only a status change. */
 export const latestNote = (t: Task): TaskUpdate | undefined =>
   [...(t.updates || [])].reverse().find((u) => u.text.trim());
-
-/** The last few notes as plain text, for the assistant. Undated, because a note
-    may be about something that happened well before it was written. */
-export const notesText = (updates: Update<unknown>[] = []): string =>
-  updates
-    .filter((u) => u.text.trim())
-    .slice(-5)
-    .map((u) => "- " + u.text)
-    .join("\n");
 
 /** "14:20" */
 export function clock(at: string): string {
