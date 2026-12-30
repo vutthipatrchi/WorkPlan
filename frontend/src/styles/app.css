@@ -6,6 +6,7 @@
 @import "../features/planner/planner.css" layer(app);
 @import "../features/projects/projects.css" layer(app);
 @import "../features/dashboard/dashboard.css" layer(app);
+@import "../features/portfolio/portfolio.css" layer(app);
 @import "../features/notifications/notifications.css" layer(app);
 @import "tailwindcss/utilities.css" layer(utilities);
 

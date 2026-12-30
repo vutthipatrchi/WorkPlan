@@ -88,6 +88,9 @@
             </svg>
           </summary>
           <div class="more-panel">
+            <button type="button" id="openPortfolio" data-page="portfolio">
+              ทำ Portfolio
+            </button>
             <button type="button" id="export">ส่งออกข้อมูลสำรอง</button>
             <button type="button" id="import">นำเข้าข้อมูล</button>
             <button type="button" class="install-app">ติดตั้งเป็นแอป</button>
@@ -257,6 +260,59 @@
           </div>
         </div>
         <div id="followupCards"></div>
+      </section>
+      <section id="portfolioPage" class="app-page" hidden>
+        <div class="page-heading">
+          <div>
+            <h1>Portfolio</h1>
+            <h2 id="portfolioStep" tabindex="-1"></h2>
+          </div>
+        </div>
+        <div id="storyPick">
+          <label
+            >ชื่อของฉัน<input
+              type="text"
+              id="storyMe"
+              maxlength="200"
+              list="peopleOptions"
+              autocomplete="off"
+              placeholder="ชื่อเดียวกับในรายชื่อผู้เกี่ยวข้อง"
+          /></label>
+          <div id="storyProjects"></div>
+          <p id="storyMessage" class="error" role="status"></p>
+          <div class="story-actions">
+            <p>เอกสารเรียงเรื่องตามลำดับที่ติ๊ก</p>
+            <button type="button" class="primary" data-story-step="edit">
+              ทำร่าง
+            </button>
+          </div>
+        </div>
+        <div id="storyEdit" hidden>
+          <p>
+            ร่างจากข้อมูลในโปรเจกต์ แก้ที่นี่ไม่เปลี่ยนตัวโปรเจกต์
+            ช่องที่เว้นว่างจะไม่ขึ้นในเอกสาร
+          </p>
+          <div id="storyFields"></div>
+          <div class="story-actions">
+            <p>
+              ตรวจชื่อคน ชื่อบริษัท และตัวเลขที่เปิดเผยไม่ได้ก่อนส่งให้คนนอก
+            </p>
+            <button type="button" data-story-step="pick">ย้อนกลับ</button
+            ><button type="button" class="primary" data-story-step="doc">
+              ดูเป็นเอกสาร
+            </button>
+          </div>
+        </div>
+        <div id="storyDoc" hidden>
+          <div id="storyPages"></div>
+          <div class="story-actions">
+            <button type="button" data-story-step="edit">กลับไปแก้</button
+            ><button type="button" id="copyStories">คัดลอกข้อความ</button
+            ><button type="button" class="primary" id="printStories">
+              บันทึกเป็น PDF
+            </button>
+          </div>
+        </div>
       </section>
       <section id="reportPage" class="app-page" hidden>
         <div class="page-heading">

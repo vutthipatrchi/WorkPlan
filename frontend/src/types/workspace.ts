@@ -45,6 +45,19 @@ export interface Member {
   role: MemberRole;
   note: string;
 }
+/** A project as told in a portfolio. Lists have one item per line. */
+export interface Story {
+  title: string;
+  role: string;
+  before: string;
+  after: string;
+  measure: string;
+  result: string;
+  problem: string;
+  work: string;
+  challenge: string;
+  learned: string;
+}
 export interface Project {
   id: string;
   name: string;
@@ -67,6 +80,8 @@ export interface Project {
       earlier version and are no longer shown. */
   updates?: ProjectUpdate[];
   members?: Member[];
+  /** Only what was changed by hand; the rest follows the project. */
+  story?: Partial<Story>;
 }
 export interface Followup {
   id: string;

@@ -23,6 +23,7 @@ import {
 import { updateDay, updateTime } from "../planner/progress";
 import { dashboardHtml } from "../dashboard/dashboard";
 import { renderSummary } from "../dashboard/summary";
+import { renderStories } from "../portfolio/portfolio";
 import { membersHtml, membersText, peopleOptions } from "./members";
 import {
   drafts,
@@ -56,7 +57,7 @@ export function setProjectOptions(select: HTMLSelectElement, first: string) {
 export function showPage(page: string = "schedule") {
   workspaceUI.currentPage = page;
   $("#schedulePage").hidden = page !== "schedule";
-  for (const p of ["projects", "dashboard", "followups", "report"])
+  for (const p of ["projects", "dashboard", "followups", "portfolio", "report"])
     $("#" + p + "Page").hidden = p !== page;
   document.documentElement.scrollTop = 0;
   renderPortfolio();
@@ -308,6 +309,7 @@ export function renderPortfolio() {
     );
     renderSummary(unfinished);
     $("#dashboardContent").innerHTML = dashboardHtml(unfinished);
+    renderStories();
   });
   const open = workspace.followups.filter((f) => f.status === "open"),
     count = $("#followupCount");

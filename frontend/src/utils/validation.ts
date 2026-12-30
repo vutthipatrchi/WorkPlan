@@ -101,6 +101,10 @@ const validMember = (m: unknown): boolean =>
   required(m, "name", 300) &&
   Object.hasOwn(MEMBER_ROLE, String(m.role)) &&
   text(m, "note", 300);
+const validStory = (s: unknown): boolean =>
+  s === undefined ||
+  (isRecord(s) &&
+    Object.keys(s).every((key) => text(s, key, PROJECT_NOTE_MAX)));
 export function validProject(p: unknown): p is Project {
   return (
     isRecord(p) &&
@@ -137,6 +141,7 @@ export function validProject(p: unknown): p is Project {
       (Array.isArray(p.members) &&
         p.members.length <= 200 &&
         p.members.every(validMember))) &&
+    validStory(p.story) &&
     priority(p.priority) &&
     date(p.milestoneDate)
   );

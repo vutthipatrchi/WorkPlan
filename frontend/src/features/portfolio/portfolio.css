@@ -1,0 +1,187 @@
+#portfolioPage {
+  max-width: 900px;
+}
+#portfolioStep {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 400;
+}
+#portfolioStep:focus {
+  outline: none;
+}
+#storyPick > label {
+  max-width: 320px;
+}
+.story-pick {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  margin: 0;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.story-pick input {
+  margin-top: 4px;
+}
+.story-pick strong,
+.story-pick small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.story-pick small,
+.story-order {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+.story-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+.story-actions p {
+  flex: 1 1 260px;
+  font-size: 14px;
+}
+.story-edit {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ink);
+}
+.story-edit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.story-edit h3 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.story-hints {
+  margin: 4px 0 14px;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+.story-edit textarea {
+  min-height: 64px;
+  max-height: 340px;
+  field-sizing: content;
+}
+
+/* The document: ink only, since nothing in it can be pressed. */
+.story {
+  margin-top: 16px;
+  padding: 32px 36px;
+  border: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.story-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+.story h2 {
+  font-size: 26px;
+  line-height: 1.35;
+}
+.story-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 28px;
+  margin-top: 20px;
+  padding: 14px 0;
+  border: solid var(--ink);
+  border-width: 1px 0;
+}
+.story-numbers strong,
+.story-numbers > span {
+  font-size: 32px;
+  line-height: 1.3;
+}
+.story-numbers .was strong {
+  color: var(--muted);
+  font-weight: 400;
+}
+.story-numbers > p {
+  padding-bottom: 8px;
+}
+.story-result {
+  margin-top: 12px;
+  color: var(--ink);
+  font-size: 17px;
+}
+.story-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 40px;
+  margin-top: 22px;
+}
+.story-parts h3 {
+  margin-bottom: 4px;
+}
+.story-parts p,
+.story-parts ul {
+  margin: 0;
+  color: var(--ink);
+}
+.story-parts ul {
+  padding-left: 18px;
+}
+@media (max-width: 640px) {
+  .story {
+    padding: 22px 18px;
+  }
+  .story-parts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* One project to a page, and nothing of the app around it. */
+@page story {
+  size: A4 landscape;
+  margin: 16mm 18mm;
+}
+@media print {
+  body:has(#storyDoc:not([hidden]))
+    :is(.topbar, .page-heading, #toast, #offlineNotice, .story-actions) {
+    display: none !important;
+  }
+  #portfolioPage:has(#storyDoc:not([hidden])) {
+    max-width: none;
+    padding: 0;
+  }
+  .story {
+    page: story;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .story + .story {
+    break-before: page;
+  }
+  .story-numbers,
+  .story li,
+  .story h3 {
+    break-inside: avoid;
+  }
+  .story h3 {
+    break-after: avoid;
+  }
+  .story-parts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

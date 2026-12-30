@@ -16,6 +16,10 @@ Stop the previous server before changing between development and normal use. Bot
 
 The Dashboard can ask Claude for a short summary of the unfinished projects. Copy `.env.example` to `.env`, put a Claude API key in it, and restart the app. The key stays on the server side and `.env` is ignored by Git. The user sees the exact text before it is sent, and names of the people involved are replaced by default. API use is billed separately from claude.ai plans. Everything else works without a key.
 
+## Portfolio
+
+The menu's Portfolio page drafts one page per chosen project for job interviews: role, before and after, problem, work, obstacles, and lessons. Edits are stored with the project (so they are in backups) without changing the project itself. The name and the choice of projects stay in the browser. Printing uses the browser's own PDF export; nothing is sent anywhere.
+
 ## Commands
 
 | Command             | Purpose                                                      |
@@ -31,7 +35,7 @@ The Dashboard can ask Claude for a short summary of the unfinished projects. Cop
 
 - `frontend/index.html`: page markup.
 - `frontend/src/main.ts`: app composition and feature initialization.
-- `frontend/src/features/`: planner, projects, dashboard, email, and notification modules; views and feature CSS live alongside controllers.
+- `frontend/src/features/`: planner, projects, dashboard, portfolio, email, and notification modules; views and feature CSS live alongside controllers.
 - `frontend/src/components/`: reusable dialog and toast helpers.
 - `frontend/src/services/`: typed storage boundary.
 - `frontend/src/state/workspace.ts`: shared workspace data and UI state.

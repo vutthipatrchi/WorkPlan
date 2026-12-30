@@ -54,7 +54,7 @@ const nameTaken = (name: string, except = ""): boolean =>
     (p) => p.id !== except && p.name.toLowerCase() === name.toLowerCase(),
   );
 /** Stores the changed project; nothing changes when it cannot be saved. */
-function storeProject(item: Project): boolean {
+export function storeProject(item: Project): boolean {
   const { projects, tasks } = workspace;
   workspace.projects = projects.map((p) => (p.id === item.id ? item : p));
   workspace.tasks = tasks.map((t) =>

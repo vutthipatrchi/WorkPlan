@@ -26,6 +26,9 @@ frontend/
     │   │   ├── dashboard.ts       สัดส่วนต่อคน และใครดูแลโปรเจกต์ไหน
     │   │   ├── summary.ts         ข้อความที่ส่งให้ Claude และผลสรุปภาพรวม
     │   │   └── dashboard.css
+    │   ├── portfolio/
+    │   │   ├── portfolio.ts       ร่าง แก้ และพิมพ์ portfolio จากโปรเจกต์
+    │   │   └── portfolio.css
     │   └── email/
     │       └── email.ts           สร้างร่างงานจากข้อความอีเมล
     ├── components/                dialog และ toast ที่ใช้ร่วมกัน

@@ -956,6 +956,204 @@ try {
   console.log(
     "PASS: summary shows what will be sent, hides names, sends only when asked, reports failures, cancels, and puts names and projects back.",
   );
+
+  // The portfolio: drafted from the project, changed without changing it.
+  const sentBefore = requests.length;
+  const storyData = {
+    version: 1,
+    sample: false,
+    projects: [
+      {
+        ...blank,
+        id: "p1",
+        name: "Buying <b>",
+        status: "done",
+        brief: "Too slow",
+        goal: "Faster approval",
+        measure: "Days",
+        baseline: "12",
+        actual: "5",
+        members: [
+          member("m1", "Somchai", "owner"),
+          member("m2", "Malee", "support"),
+          member("m3", "Boss", "sponsor"),
+        ],
+      },
+      {
+        ...blank,
+        id: "p2",
+        name: "Moving",
+        status: "active",
+        baseline: "3",
+        members: [member("m4", "Malee", "owner")],
+      },
+    ],
+    tasks: [
+      job("t2", "Second step", "done", {
+        updates: [
+          {
+            id: "u2",
+            at: "2026-12-13T03:00:00.000Z",
+            text: "",
+            status: "done",
+          },
+        ],
+      }),
+      job("t1", "First step", "done", {
+        updates: [{ id: "u1", at, text: "", status: "done" }],
+      }),
+      job("t3", "Not finished", "todo"),
+    ],
+    followups: [
+      {
+        id: "f1",
+        projectId: "p1",
+        question: "No budget",
+        owner: "Malee",
+        resolution: "Split in two phases",
+        type: "issue",
+        status: "resolved",
+        dueDate: "",
+      },
+    ],
+  };
+  const storyWindow = await open(JSON.stringify(storyData));
+  const book = storyWindow.document,
+    el = (id) => book.getElementById(id),
+    savedStory = (id) =>
+      JSON.parse(
+        storyWindow.localStorage.getItem("ba-dayplan-v1"),
+      ).projects.find((p) => p.id === id).story,
+    goTo = (name) =>
+      book
+        .querySelector(
+          `#portfolioPage > div:not([hidden]) [data-story-step="${name}"]`,
+        )
+        .click(),
+    pickStory = (id) => book.querySelector(`[data-story-pick="${id}"]`).click(),
+    box = (id, key) =>
+      book.querySelector(`[data-story-project="${id}"] [data-story="${key}"]`),
+    write = (id, key, value) => {
+      box(id, key).value = value;
+      box(id, key).dispatchEvent(
+        new storyWindow.Event("change", { bubbles: true }),
+      );
+    };
+  el("openPortfolio").click();
+  assert.equal(el("portfolioPage").hidden, false);
+  assert.equal(book.activeElement, el("portfolioStep"));
+  goTo("edit");
+  assert.match(el("storyMessage").textContent, /อย่างน้อย 1/);
+  el("storyMe").value = "somchai";
+  el("storyMe").dispatchEvent(new storyWindow.Event("input"));
+  assert.match(
+    el("storyProjects").textContent,
+    /Buying <b>เสร็จแล้ว · ผู้รับผิดชอบหลัก · มีผลลัพธ์Movingกำลังดำเนินการ · ยังไม่มีผลลัพธ์/,
+  );
+  pickStory("p2");
+  pickStory("p1");
+  assert.match(
+    el("storyProjects").textContent,
+    /เรื่องที่ 2Moving.*เรื่องที่ 1/,
+  );
+  goTo("edit");
+  assert.equal(box("p1", "role").value, "ผู้รับผิดชอบหลัก · ทีม 2 คน");
+  assert.equal(box("p1", "problem").value, "Too slow\nFaster approval");
+  assert.equal(box("p1", "work").value, "First step\nSecond step");
+  assert.equal(box("p1", "challenge").value, "No budget → Split in two phases");
+  assert.equal(box("p2", "role").value, "", "Not in this project");
+  assert.equal(savedStory("p1"), undefined, "Looking changes nothing");
+  assert.doesNotMatch(el("storyFields").innerHTML, /Malee|Boss/);
+  assert.equal(el("storyFields").querySelector("b"), null);
+  write("p1", "learned", "Ask early\n<i>x</i>");
+  write("p1", "title", "Purchasing");
+  write("p1", "work", "First step");
+  assert.deepEqual(savedStory("p1"), {
+    learned: "Ask early\n<i>x</i>",
+    title: "Purchasing",
+    work: "First step",
+  });
+  write("p1", "title", "Buying <b>");
+  assert.equal("title" in savedStory("p1"), false, "Follows the project again");
+  write("p1", "problem", "");
+  // Typed but not left yet when the page is redrawn.
+  box("p1", "role").focus();
+  box("p1", "role").value = "Lead";
+  book.querySelector('[data-page="report"]').click();
+  book.querySelector('[data-page="portfolio"]').click();
+  assert.equal(savedStory("p1").role, "Lead");
+  goTo("edit");
+  goTo("doc");
+  const pages = [...book.querySelectorAll(".story")];
+  assert.deepEqual(
+    pages.map((x) => x.querySelector("h2").textContent),
+    ["Moving", "Buying <b>"],
+  );
+  assert.equal(
+    pages[0].querySelector(".story-numbers"),
+    null,
+    "No starting number without an outcome",
+  );
+  assert.match(pages[1].textContent, /โปรเจกต์ 2 จาก 2/);
+  assert.match(pages[1].textContent, /Lead.*ก่อนปรับ12.*ผลจริง5.*Days/);
+  assert.deepEqual(
+    [...pages[1].querySelectorAll("h3")].map((x) => x.textContent),
+    ["สิ่งที่ทำ", "ปัญหาที่เจอและวิธีแก้", "สิ่งที่ได้เรียนรู้"],
+    "The emptied part is left out",
+  );
+  assert.equal(pages[1].querySelector("i"), null);
+  let copied = "";
+  Object.defineProperty(storyWindow.navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (text) => (copied = text) },
+  });
+  el("copyStories").click();
+  await waitFor(() => copied);
+  assert.match(
+    copied,
+    /^somchai\n\nMoving\n\nBuying <b>\nLead\nผลลัพธ์: Days: 12 → 5\n\nสิ่งที่ทำ\n- First step\n\n/,
+  );
+  const pageTitle = book.title;
+  let printedAs = "";
+  storyWindow.print = () => {
+    printedAs = book.title;
+    storyWindow.dispatchEvent(new storyWindow.Event("afterprint"));
+  };
+  el("printStories").click();
+  assert.equal(printedAs, "Portfolio - somchai");
+  assert.equal(book.title, pageTitle);
+  goTo("edit");
+  storyWindow.confirm = () => true;
+  book.querySelector('[data-story-reset="p1"]').click();
+  assert.equal(savedStory("p1"), undefined);
+  assert.equal(box("p1", "role").value, "ผู้รับผิดชอบหลัก · ทีม 2 คน");
+  assert.equal(requests.length, sentBefore, "The portfolio sends nothing");
+  // Backups carry the stories, and broken ones are refused.
+  const importStory = (story) => {
+    const text = JSON.stringify({
+      ...storyData,
+      projects: storyData.projects.map((p) =>
+        p.id === "p1" ? { ...p, story } : p,
+      ),
+    });
+    Object.defineProperty(el("file"), "files", {
+      configurable: true,
+      value: [{ size: text.length, text: async () => text }],
+    });
+    el("file").dispatchEvent(new storyWindow.Event("change"));
+  };
+  for (const broken of [{ role: 1 }, []]) {
+    el("toast").textContent = "";
+    importStory(broken);
+    await waitFor(() => el("toast").textContent.includes("ไฟล์ไม่ถูกต้อง"));
+  }
+  assert.equal(savedStory("p1"), undefined);
+  importStory({ role: "Imported" });
+  await waitFor(() => savedStory("p1"));
+  assert.equal(box("p1", "role").value, "Imported", "Shown straight away");
+  console.log(
+    "PASS: portfolio drafts from projects, keeps only changes, leaves out empty parts, orders, copies, prints, and sends nothing.",
+  );
   console.log(
     "PASS: project creation/rename, task linking/completion, progress log/untimed tasks/waiting status/project notes/members/dashboard/quick to-dos/finish times, followups/report, email drafts, no network requests, export/import validation and persistence.",
   );
