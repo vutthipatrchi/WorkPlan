@@ -506,6 +506,7 @@
       </div>
     </dialog>
     <datalist id="projectOptions"></datalist>
+    <datalist id="peopleOptions"></datalist>
     <dialog id="projectDialog" class="wide-dialog">
       <div class="modalhead">
         <h2>แก้ไขโปรเจกต์</h2>
@@ -544,19 +545,6 @@
               placeholder="ผลลัพธ์ที่ต้องการ และสิ่งที่จะทำในโปรเจกต์นี้"
             ></textarea>
           </label>
-          <div class="twocol">
-            <label
-              >ผู้มอบหมาย / Sponsor<input
-                name="sponsor"
-                maxlength="200"
-                placeholder="เช่น CEO" /></label
-            ><label
-              >ผู้รับผิดชอบหลัก<input
-                name="owner"
-                maxlength="200"
-                placeholder="ชื่อผู้ดูแลโปรเจกต์"
-            /></label>
-          </div>
           <label
             >ความสำคัญ<select name="priority">
               <option value="normal">ปกติ</option>
@@ -620,6 +608,37 @@
         </div>
       </form>
     </dialog>
+    <dialog id="memberDialog">
+      <div class="modalhead">
+        <h2>แก้ไขผู้เกี่ยวข้อง</h2>
+        <button class="close" data-close="memberDialog" aria-label="ปิด">
+          ×
+        </button>
+      </div>
+      <form id="memberForm">
+        <label>ชื่อ *<input name="name" required maxlength="200" /></label>
+        <label
+          >บทบาท<select name="role">
+            <option value="owner">ผู้รับผิดชอบหลัก</option>
+            <option value="support">ผู้สนับสนุน</option>
+            <option value="sponsor">ผู้มอบหมาย</option>
+          </select></label
+        >
+        <label
+          >หมายเหตุ<input
+            name="note"
+            maxlength="300"
+            placeholder="เช่น ฝ่ายบัญชี ดูเรื่องงบ"
+        /></label>
+        <p class="error" id="memberMessage" role="status"></p>
+        <div class="actions">
+          <button type="button" class="danger" id="removeMember">
+            เอาออกจากโปรเจกต์</button
+          ><button type="button" data-close="memberDialog">ยกเลิก</button
+          ><button class="primary">บันทึก</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="followupDialog" class="wide-dialog">
       <div class="modalhead">
         <h2 id="followupDialogTitle">เพิ่มเรื่องติดตาม</h2>
@@ -647,6 +666,8 @@
           ><label
             >ผู้ที่ต้องติดต่อ / ผู้ตัดสินใจ<input
               name="owner"
+              list="peopleOptions"
+              autocomplete="off"
               maxlength="200"
               placeholder="เช่น ฝ่ายการเงิน / CEO"
           /></label>

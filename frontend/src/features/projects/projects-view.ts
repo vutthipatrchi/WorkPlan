@@ -21,6 +21,7 @@ import {
   TASK_STATUS,
 } from "../../types/constants";
 import { updateDay, updateTime } from "../planner/progress";
+import { membersHtml, membersText, peopleOptions } from "./members";
 import {
   drafts,
   finished,
@@ -105,7 +106,10 @@ function renderProjectList(): void {
     ].map((d) => d.dataset.group);
   const groups = STATUS_ORDER.map((status) => {
     const items = projectsIn(status).filter((p) =>
-      (p.name + " " + p.owner + " " + p.sponsor).toLowerCase().includes(q),
+      [p.name, ...(p.members || []).map((m) => m.name)]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
     );
     if (!items.length) return "";
     const title = `${PROJECT_STATUS[status]} <span>${items.length}</span>`,
@@ -198,18 +202,15 @@ function projectDetail(p: Project): string {
     waiting = projectFollowups(p.id)
       .filter((f) => f.status === "open")
       .sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999")),
-    people = [
-      p.owner && "ดูแลโดย " + p.owner,
-      p.sponsor && "มอบหมายโดย " + p.sponsor,
-    ].filter(Boolean) as string[],
     facts = projectFacts(p),
     draft = (key: string): string => esc(drafts.get(key) || "");
-  return `<header class="detail-head"><div><p class="project-status ${p.status}">${PROJECT_STATUS[p.status]}${p.priority === "high" ? " · ความสำคัญสูง" : ""}</p><h2>${esc(p.name)}</h2>${people.length ? `<p>${esc(people.join(" · "))}</p>` : ""}</div><div class="detail-actions"><button data-project-edit="${id}">แก้ไขโปรเจกต์</button></div></header>
+  return `<header class="detail-head"><div><p class="project-status ${p.status}">${PROJECT_STATUS[p.status]}${p.priority === "high" ? " · ความสำคัญสูง" : ""}</p><h2>${esc(p.name)}</h2></div><div class="detail-actions"><button data-project-edit="${id}">แก้ไขโปรเจกต์</button></div></header>
 <div class="detail-body"><div class="detail-main">
 ${todoSections(p.id, projectTasks(p.id), `<form class="todo-add" data-todo-add="${id}"><input type="text" name="title" maxlength="150" autocomplete="off" data-keep="todo:${id}" aria-label="เพิ่มสิ่งที่ต้องทำ" placeholder="+ เพิ่มสิ่งที่ต้องทำ แล้วกด Enter" value="${draft("todo:" + p.id)}"></form>`)}
 ${waiting.length ? `<section class="block"><h3>เรื่องที่รอ</h3>${waiting.map((f) => followupRow(f, false)).join("")}</section>` : ""}
 <section class="block project-notes"><h3>โน้ต</h3><form class="note-form" data-note-add="${id}"><textarea id="projectNote" data-keep="note:${id}" aria-label="เพิ่มโน้ต" placeholder="จดไว้ทวนความจำ">${draft("note:" + p.id)}</textarea><div class="note-actions"><p class="error" role="status"></p><button class="primary">บันทึก</button></div></form>${notesHtml(p)}</section>
 </div><aside class="detail-side" aria-label="ข้อมูลโปรเจกต์">
+${membersHtml(p)}
 ${facts ? `<dl class="facts">${facts}</dl>` : ""}
 <div class="detail-links"><button class="textbtn" data-add-followup="${id}">เพิ่มเรื่องที่รอ</button><button class="textbtn" data-report-project="${id}">ร่างอัปเดต CEO จากโปรเจกต์นี้</button></div>
 </aside></div>`;
@@ -291,6 +292,7 @@ export function renderPortfolio() {
   $("#projectOptions").innerHTML = workspace.projects
     .map((p) => `<option value="${esc(p.name)}"></option>`)
     .join("");
+  $("#peopleOptions").innerHTML = peopleOptions();
   setProjectOptions($("#followupProjectFilter"), "ทุกโปรเจกต์");
   setProjectOptions($("#reportProject"), "ทุกโปรเจกต์");
   setProjectOptions($("#followupForm").elements.projectId, "เลือกโปรเจกต์");
@@ -343,7 +345,7 @@ export function buildCEOReport(start: string, end: string, projectId = "") {
       );
     lines.push(
       `■ ${p.name}`,
-      `สถานะ: ${PROJECT_STATUS[p.status]} | ผู้ดูแล: ${p.owner || "ยังไม่ระบุ"}`,
+      `สถานะ: ${PROJECT_STATUS[p.status]} | ผู้ดูแล: ${membersText(p, "owner") || "ยังไม่ระบุ"}`,
       `เป้าหมาย: ${p.goal || "ยังไม่ระบุ"}`,
       "สิ่งที่เสร็จในช่วงรายงาน:",
     );

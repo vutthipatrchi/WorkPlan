@@ -20,8 +20,6 @@ type Form_projectForm = HTMLFormElement & {
     name: HTMLInputElement;
     brief: HTMLTextAreaElement;
     goal: HTMLTextAreaElement;
-    sponsor: HTMLInputElement;
-    owner: HTMLInputElement;
     status: HTMLSelectElement;
     priority: HTMLSelectElement;
     milestone: HTMLInputElement;
@@ -32,6 +30,13 @@ type Form_projectForm = HTMLFormElement & {
     actual: HTMLInputElement;
     evidence: HTMLInputElement;
     notes: HTMLTextAreaElement;
+  };
+};
+type Form_memberForm = HTMLFormElement & {
+  elements: HTMLFormControlsCollection & {
+    name: HTMLInputElement;
+    role: HTMLSelectElement;
+    note: HTMLInputElement;
   };
 };
 type Form_followupForm = HTMLFormElement & {
@@ -129,6 +134,11 @@ interface Elements {
   "#projectMore": HTMLDetailsElement;
   "#projectMessage": HTMLElement;
   "#deleteProject": HTMLButtonElement;
+  "#peopleOptions": HTMLElement;
+  "#memberDialog": HTMLDialogElement;
+  "#memberForm": Form_memberForm;
+  "#memberMessage": HTMLElement;
+  "#removeMember": HTMLButtonElement;
   "#followupDialog": HTMLDialogElement;
   "#followupForm": Form_followupForm;
   "#followupMessage": HTMLElement;

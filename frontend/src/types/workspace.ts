@@ -37,11 +37,20 @@ export interface Task {
   emailSource?: EmailSource;
   updates?: TaskUpdate[];
 }
+export type MemberRole = "owner" | "support" | "sponsor";
+/** Someone involved in a project: a name to remember, not an account. */
+export interface Member {
+  id: string;
+  name: string;
+  role: MemberRole;
+  note: string;
+}
 export interface Project {
   id: string;
   name: string;
   brief: string;
   goal: string;
+  /** From before the member list; emptied once moved into `members`. */
   sponsor: string;
   owner: string;
   status: ProjectStatus;
@@ -57,6 +66,7 @@ export interface Project {
   /** Notes written on the project itself. Entries with only a status are from an
       earlier version and are no longer shown. */
   updates?: ProjectUpdate[];
+  members?: Member[];
 }
 export interface Followup {
   id: string;

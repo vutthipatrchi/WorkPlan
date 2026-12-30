@@ -615,6 +615,67 @@ try {
     project().updates.map((u) => u.text),
     ["Met the CFO"],
   );
+  // People involved: quick add, one main owner, no duplicates, removal.
+  const members = () => project().members.map((m) => [m.name, m.role, m.note]);
+  const memberForm = document.getElementById("memberForm");
+  const editMember = (name, values) => {
+    [...detail.querySelectorAll("[data-member]")]
+      .find((row) => row.querySelector("strong").textContent === name)
+      .click();
+    for (const [key, value] of Object.entries(values))
+      memberForm.elements.namedItem(key).value = value;
+    submit(window, "memberForm");
+  };
+  const addMember = (name) => {
+    type("[data-member-add] input", name);
+    send("[data-member-add]");
+  };
+  addMember("Person A");
+  addMember("person a");
+  assert.match(
+    detail.querySelector("[data-member-add] .error").textContent,
+    /มีชื่อนี้/,
+  );
+  addMember("Person <B>");
+  assert.deepEqual(members(), [
+    ["Person A", "support", ""],
+    ["Person <B>", "support", ""],
+  ]);
+  editMember("Person A", { role: "owner" });
+  editMember("Person <B>", { role: "owner", note: "Accounting" });
+  assert.deepEqual(members(), [
+    ["Person A", "support", ""],
+    ["Person <B>", "owner", "Accounting"],
+  ]);
+  assert.match(
+    detail.querySelector("[data-member]").textContent,
+    /Person <B>ผู้รับผิดชอบหลัก · Accounting/,
+    "The main owner is listed first",
+  );
+  editMember("Person A", { name: "Person <B>" });
+  assert.equal(members()[0][0], "Person A", "Renaming cannot duplicate a name");
+  document.getElementById("removeMember").click();
+  assert.equal(members().length, 1);
+  assert.equal(
+    document.querySelector("#peopleOptions option").value,
+    "Person <B>",
+  );
+  // The owner and sponsor fields of earlier versions become members.
+  const oldFields = data();
+  for (const p of oldFields.projects) {
+    delete p.members;
+    Object.assign(p, { owner: "Old owner", sponsor: "CEO" });
+  }
+  const oldFieldsWindow = await open(JSON.stringify(oldFields));
+  assert.deepEqual(
+    [
+      ...oldFieldsWindow.document.querySelectorAll(
+        "#projectDetail [data-member]",
+      ),
+    ].map((row) => row.textContent),
+    ["Old ownerผู้รับผิดชอบหลัก", "CEOผู้มอบหมาย"],
+  );
+  oldFieldsWindow.close();
   const withNotes = await open(window.localStorage.getItem("ba-dayplan-v1"));
   assert.match(
     withNotes.document.querySelector(".project-notes").textContent,
@@ -627,6 +688,10 @@ try {
   document.getElementById("delete").click();
   detail.querySelector("[data-report-project]").click();
   assert.equal(document.getElementById("reportPage").hidden, false);
+  assert.match(
+    document.getElementById("reportText").value,
+    /ผู้ดูแล: Person <B>\n/,
+  );
   assert.doesNotMatch(
     document.getElementById("reportText").value,
     /Met the CFO|Sent questions/,
@@ -708,6 +773,7 @@ try {
   assert(!JSON.stringify(request.context).includes("emailSource"));
   assert.match(request.context.projects[0].progress, /Met the CFO/);
   assert.equal(request.context.projects[0].updates, undefined);
+  assert.equal(request.context.projects[0].owner, "Person <B> (Accounting)");
   assert.equal(
     data().tasks.length,
     4,
@@ -722,6 +788,7 @@ try {
   const backup = await downloads.at(-1).text();
   assert.equal(JSON.parse(backup).tasks.length, 5);
   assert.equal(JSON.parse(backup).projects[0].updates.length, 1);
+  assert.equal(JSON.parse(backup).projects[0].members.length, 1);
   const beforeInvalid = window.localStorage.getItem("ba-dayplan-v1");
   const fileInput = document.getElementById("file");
   Object.defineProperty(fileInput, "files", {
@@ -747,7 +814,7 @@ try {
     5,
   );
   console.log(
-    "PASS: project creation/rename, task linking/completion, progress log/untimed tasks/waiting status/project notes/quick to-dos/finish times, followups/report, email drafts, AI proposal review/privacy, export/import validation and persistence.",
+    "PASS: project creation/rename, task linking/completion, progress log/untimed tasks/waiting status/project notes/members/quick to-dos/finish times, followups/report, email drafts, AI proposal review/privacy, export/import validation and persistence.",
   );
 
   const worker = await (await fetch(app.origin + "/sw.js")).text();

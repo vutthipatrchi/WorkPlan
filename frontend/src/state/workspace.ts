@@ -1,4 +1,4 @@
-import type { Project, WorkspaceSnapshot } from "../types/workspace";
+import type { Member, Project, WorkspaceSnapshot } from "../types/workspace";
 import { loadWorkspace, saveWorkspace } from "../services/storage";
 import { monday } from "../utils/date";
 import { toast } from "../components/toast";
@@ -33,9 +33,25 @@ export function emptyProject(name = ""): Project {
     actual: "",
     evidence: "",
     notes: "",
+    members: [],
   };
 }
+/** Projects used to have one owner and one sponsor field; list them as members. */
+function moveNamesToMembers(p: Project): void {
+  if (p.members) return;
+  p.members = (["owner", "sponsor"] as const)
+    .filter((role) => p[role].trim())
+    .map((role): Member => ({
+      id: crypto.randomUUID(),
+      name: p[role].trim(),
+      role,
+      note: "",
+    }));
+  p.owner = p.sponsor = "";
+}
+/** Brings data saved by earlier versions up to date. */
 export function linkLegacyProjects() {
+  workspace.projects.forEach(moveNamesToMembers);
   for (const t of workspace.tasks) {
     if (
       t.sample ||

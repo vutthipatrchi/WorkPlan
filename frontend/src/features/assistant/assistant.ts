@@ -3,6 +3,7 @@ import { $, esc, eventElement, errorMessage } from "../../utils/dom";
 import { localDate } from "../../utils/date";
 import { CATS } from "../../types/constants";
 import { notesText } from "../planner/progress";
+import { membersText } from "../projects/members";
 import type { ChatMessage, TaskDraft } from "../../types/workspace";
 import {
   getAssistantStatus,
@@ -34,9 +35,12 @@ export function initializeAssistant(): void {
       ids = new Set(chosen.map((p) => p.id));
     return {
       projects: chosen.map((p) => {
-        const { updates, ...fields } = p;
+        const { updates, members, ...fields } = p;
         return {
           ...fields,
+          owner: membersText(p, "owner", true),
+          sponsor: membersText(p, "sponsor", true),
+          support: membersText(p, "support", true),
           progress: notesText(updates),
         };
       }),

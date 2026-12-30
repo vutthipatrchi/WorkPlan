@@ -9,6 +9,7 @@ import {
   CATS,
   PROJECT_STATUS,
   FOLLOWUP_TYPE,
+  MEMBER_ROLE,
   TASK_STATUS,
 } from "../types/constants";
 import { validISODate } from "./date";
@@ -94,6 +95,12 @@ export function validTask(t: unknown): t is Task {
     (t.completedAt === undefined || date(t.completedAt))
   );
 }
+const validMember = (m: unknown): boolean =>
+  isRecord(m) &&
+  required(m, "id", 100) &&
+  required(m, "name", 300) &&
+  Object.hasOwn(MEMBER_ROLE, String(m.role)) &&
+  text(m, "note", 300);
 export function validProject(p: unknown): p is Project {
   return (
     isRecord(p) &&
@@ -126,6 +133,10 @@ export function validProject(p: unknown): p is Project {
     ) &&
     validProjectStatus(p.status) &&
     validUpdates(p.updates, validProjectStatus, PROJECT_NOTE_MAX, 10000) &&
+    (p.members === undefined ||
+      (Array.isArray(p.members) &&
+        p.members.length <= 200 &&
+        p.members.every(validMember))) &&
     priority(p.priority) &&
     date(p.milestoneDate)
   );

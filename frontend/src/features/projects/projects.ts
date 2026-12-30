@@ -9,7 +9,7 @@ import { $, fillForm, formValues, eventElement } from "../../utils/dom";
 import { localDate, addDays, monday, validISODate } from "../../utils/date";
 
 import { validProject, validFollowup, validTask } from "../../utils/validation";
-import type { Project, Task } from "../../types/workspace";
+import type { MemberRole, Project, Task } from "../../types/workspace";
 import { toast } from "../../components/toast";
 
 import { render } from "../planner/planner-view";
@@ -20,14 +20,14 @@ import {
   selectProject,
   buildCEOReport,
 } from "./projects-view";
+import { isMember, withMember } from "./members";
 import { drafts, showAll, withNote } from "./project-log";
-let editingProject: string | null = null,
+let editingMember = "",
+  editingProject: string | null = null,
   editingFollowup: string | null = null;
 /** Fields kept behind "รายละเอียดเพิ่มเติม" until the project has them. */
 const EXTRA_FIELDS = [
   "goal",
-  "sponsor",
-  "owner",
   "milestone",
   "milestoneDate",
   "measure",
@@ -118,6 +118,35 @@ function deleteNote(id: string) {
   if (!p || !confirm("ลบโน้ตนี้หรือไม่?")) return;
   if (storeProject({ ...p, updates: p.updates!.filter((u) => u.id !== id) }))
     render();
+}
+const projectOfMember = (id: string): Project | undefined =>
+  workspace.projects.find((p) => p.members?.some((m) => m.id === id));
+const ALREADY_MEMBER = "มีชื่อนี้ในโปรเจกต์แล้ว";
+function addMember(form: HTMLFormElement) {
+  const p = findProject(form.dataset.memberAdd),
+    name = form.querySelector("input")!.value.trim();
+  if (!p || !name) return;
+  if (isMember(p, name)) {
+    form.querySelector(".error")!.textContent = ALREADY_MEMBER;
+    return;
+  }
+  const item = withMember(p, {
+    id: crypto.randomUUID(),
+    name,
+    role: "support",
+    note: "",
+  });
+  if (!validProject(item) || !storeProject(item)) return;
+  drafts.delete("member:" + p.id);
+  render();
+}
+function openMember(id: string) {
+  const m = projectOfMember(id)?.members?.find((m) => m.id === id);
+  if (!m) return;
+  editingMember = id;
+  $("#memberMessage").textContent = "";
+  fillForm($("#memberForm"), m);
+  $("#memberDialog").showModal();
 }
 function addTodo(form: HTMLFormElement) {
   const p = findProject(form.dataset.todoAdd),
@@ -232,6 +261,43 @@ export function initializeProjects(): void {
     $("#projectDialog").close();
     toast("บันทึกโปรเจกต์แล้ว");
   };
+  $("#memberForm").onsubmit = (e) => {
+    e.preventDefault();
+    const p = projectOfMember(editingMember),
+      old = p?.members?.find((m) => m.id === editingMember);
+    if (!p || !old) return;
+    const data = formValues($("#memberForm")),
+      name = data.name.trim(),
+      rest = {
+        ...p,
+        members: p.members!.filter((m) => m.id !== editingMember),
+      };
+    if (!name || (name !== old.name && isMember(rest, name))) {
+      $("#memberMessage").textContent = name ? ALREADY_MEMBER : "กรุณาระบุชื่อ";
+      return;
+    }
+    const item = withMember(p, {
+      id: old.id,
+      name,
+      role: data.role as MemberRole,
+      note: data.note.trim(),
+    });
+    if (!validProject(item)) {
+      $("#memberMessage").textContent = "ตรวจชื่อและหมายเหตุให้ถูกต้อง";
+      return;
+    }
+    if (!storeProject(item)) return;
+    render();
+    $("#memberDialog").close();
+  };
+  $("#removeMember").onclick = () => {
+    const p = projectOfMember(editingMember);
+    if (!p || !confirm("เอาชื่อนี้ออกจากโปรเจกต์หรือไม่?")) return;
+    const members = p.members!.filter((m) => m.id !== editingMember);
+    if (!storeProject({ ...p, members })) return;
+    render();
+    $("#memberDialog").close();
+  };
   $("#followupForm").onsubmit = (e) => {
     e.preventDefault();
     const data = formValues($("#followupForm"));
@@ -324,6 +390,7 @@ export function initializeProjects(): void {
       detail = target.closest<HTMLElement>("[data-project-detail]"),
       edit = target.closest<HTMLElement>("[data-project-edit]"),
       follow = target.closest<HTMLElement>("[data-followup-edit]"),
+      member = target.closest<HTMLElement>("[data-member]"),
       noteOpen = target.closest<HTMLElement>("[data-note-open]"),
       noteCancel = target.closest<HTMLElement>("[data-note-cancel]"),
       noteDelete = target.closest<HTMLElement>("[data-note-delete]"),
@@ -335,6 +402,7 @@ export function initializeProjects(): void {
     if (target.closest("[data-project-new]")) $("#newProjectName").focus();
     if (edit) openProject(edit.dataset.projectEdit);
     if (follow) openFollowup(follow.dataset.followupEdit);
+    if (member) openMember(member.dataset.member || "");
     if (noteOpen) {
       const id = noteOpen.dataset.noteOpen || "",
         note = projectOfNote(id)?.updates?.find((u) => u.id === id);
@@ -371,6 +439,7 @@ export function initializeProjects(): void {
     if (form.dataset.noteAdd) addNote(form);
     if (form.dataset.noteEdit) editNote(form);
     if (form.dataset.todoAdd) addTodo(form);
+    if (form.dataset.memberAdd) addMember(form);
   });
   detailPane.addEventListener("input", (e) => {
     const box = e.target as HTMLInputElement | HTMLTextAreaElement;

@@ -88,6 +88,7 @@ export function workspace(input) {
           "priority",
           "owner",
           "sponsor",
+          "support",
           "milestone",
           "milestoneDate",
           "measure",
