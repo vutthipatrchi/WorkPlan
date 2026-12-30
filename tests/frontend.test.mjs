@@ -652,6 +652,39 @@ try {
     /Person <B>ผู้รับผิดชอบหลัก · Accounting/,
     "The main owner is listed first",
   );
+  // Dashboard: shares count main owners, the grid shows both roles.
+  document.querySelector('[data-page="dashboard"]').click();
+  assert.equal(document.getElementById("dashboardPage").hidden, false);
+  assert.equal(document.getElementById("projectsPage").hidden, true);
+  const board = document.getElementById("dashboardContent");
+  const openProjects = data().projects.filter((p) => p.status !== "done");
+  const share = Math.round(100 / openProjects.length) + "%";
+  assert.equal(
+    board.querySelector(".share-list li").textContent,
+    "Person <B>1 โปรเจกต์" + share,
+  );
+  assert.equal(
+    board.querySelectorAll(".matrix tbody tr").length,
+    openProjects.length,
+  );
+  assert.deepEqual(
+    [...board.querySelectorAll(".matrix thead th")].map((c) => c.textContent),
+    ["โปรเจกต์", "Person <B>", "Person A"],
+  );
+  assert.deepEqual(
+    [...board.querySelectorAll(".matrix tfoot td")].map((c) => c.textContent),
+    [share, "0%"],
+  );
+  const boardRow = board
+    .querySelector('[data-project-detail="' + projectId + '"]')
+    .closest("tr");
+  assert.deepEqual(
+    [...boardRow.querySelectorAll("td")].map((c) => c.textContent),
+    ["รับผิดชอบหลัก", "สนับสนุน"],
+  );
+  boardRow.querySelector("button").click();
+  assert.equal(document.getElementById("projectsPage").hidden, false);
+  assert.match(detail.textContent, /Person <B>/);
   editMember("Person A", { name: "Person <B>" });
   assert.equal(members()[0][0], "Person A", "Renaming cannot duplicate a name");
   document.getElementById("removeMember").click();
@@ -814,7 +847,7 @@ try {
     5,
   );
   console.log(
-    "PASS: project creation/rename, task linking/completion, progress log/untimed tasks/waiting status/project notes/members/quick to-dos/finish times, followups/report, email drafts, AI proposal review/privacy, export/import validation and persistence.",
+    "PASS: project creation/rename, task linking/completion, progress log/untimed tasks/waiting status/project notes/members/dashboard/quick to-dos/finish times, followups/report, email drafts, AI proposal review/privacy, export/import validation and persistence.",
   );
 
   const worker = await (await fetch(app.origin + "/sw.js")).text();

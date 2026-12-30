@@ -1,5 +1,6 @@
 import {
   workspace,
+  workspaceUI,
   save,
   emptyProject,
   projectTasks,
@@ -396,7 +397,11 @@ export function initializeProjects(): void {
       noteDelete = target.closest<HTMLElement>("[data-note-delete]"),
       more = target.closest<HTMLElement>("[data-show-all]"),
       addFollow = target.closest<HTMLElement>("[data-add-followup]");
-    if (detail) selectProject(detail.dataset.projectDetail || "");
+    if (detail) {
+      selectProject(detail.dataset.projectDetail || "");
+      // Also pressed on the dashboard.
+      if (workspaceUI.currentPage !== "projects") showPage("projects");
+    }
     if (target.closest("[data-project-back]"))
       $("#projectsPage").classList.remove("show-detail");
     if (target.closest("[data-project-new]")) $("#newProjectName").focus();

@@ -73,6 +73,8 @@ interface Elements {
   "#quickProjectMessage": HTMLElement;
   "#projectSearch": HTMLInputElement;
   "#projectCards": HTMLElement;
+  "#dashboardPage": HTMLElement;
+  "#dashboardContent": HTMLElement;
   "#followupsPage": HTMLElement;
   "#newFollowup": HTMLButtonElement;
   "#followupProjectFilter": HTMLSelectElement;

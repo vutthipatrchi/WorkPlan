@@ -22,6 +22,9 @@ frontend/
     │   │   ├── project-log.ts     โน้ตของโปรเจกต์และเวลาที่งานเสร็จ
     │   │   ├── members.ts         ผู้เกี่ยวข้องและบทบาทในโปรเจกต์
     │   │   └── projects.css
+    │   ├── dashboard/
+    │   │   ├── dashboard.ts       สัดส่วนต่อคน และใครดูแลโปรเจกต์ไหน
+    │   │   └── dashboard.css
     │   ├── assistant/
     │   │   ├── assistant.ts       แชตและตรวจร่างงานจาก AI
     │   │   └── assistant.css

@@ -19,6 +19,7 @@
       <div class="brand">BA Dayplan</div>
       <nav class="tabs" aria-label="เมนูหลัก">
         <button class="nav" data-page="projects">โปรเจกต์</button>
+        <button class="nav" data-page="dashboard">Dashboard</button>
         <button class="nav" data-nav="today">
           วันนี้ <span class="count" id="todayCount" hidden></span>
         </button>
@@ -186,6 +187,17 @@
           <div id="content"></div>
           <aside id="agendaRail" aria-label="สิ่งที่ใกล้ถึงกำหนด"></aside>
         </div>
+      </section>
+      <section id="dashboardPage" class="app-page" hidden>
+        <div class="page-heading">
+          <div>
+            <h1>Dashboard</h1>
+            <p>
+              นับจากผู้รับผิดชอบหลักของโปรเจกต์ที่ยังไม่จบ รวมโปรเจกต์ที่พักไว้
+            </p>
+          </div>
+        </div>
+        <div id="dashboardContent"></div>
       </section>
       <section id="followupsPage" class="app-page" hidden>
         <div class="page-heading">
