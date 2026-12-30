@@ -175,7 +175,67 @@
               นับจากผู้รับผิดชอบหลักของโปรเจกต์ที่ยังไม่จบ รวมโปรเจกต์ที่พักไว้
             </p>
           </div>
+          <button type="button" id="startSummary" hidden>สรุปภาพรวมงาน</button>
         </div>
+        <section
+          id="summaryCheck"
+          class="summary"
+          aria-labelledby="summaryCheckTitle"
+          hidden
+        >
+          <h2 id="summaryCheckTitle" tabindex="-1">ตรวจก่อนส่งให้ Claude</h2>
+          <p>
+            ข้อความด้านล่างจะถูกส่งออกจากเครื่องนี้ไปที่ Anthropic
+            และมีค่าใช้จ่ายทุกครั้งที่ส่ง
+          </p>
+          <label class="summary-option"
+            ><input
+              type="checkbox"
+              id="summaryNotes"
+              checked
+            />ส่งโน้ตด้วย</label
+          >
+          <label class="summary-option"
+            ><input
+              type="checkbox"
+              id="summaryHideNames"
+              checked
+            />เปลี่ยนชื่อผู้เกี่ยวข้องเป็น “คนที่ 1, 2” ก่อนส่ง</label
+          >
+          <pre
+            id="summaryText"
+            tabindex="0"
+            role="region"
+            aria-label="ข้อความที่จะส่ง"
+          ></pre>
+          <p>ชื่อที่พิมพ์แบบอื่นในโน้ตหรือชื่องานอาจยังอยู่ กรุณาดูก่อนส่ง</p>
+          <p id="summaryError" class="error" role="alert"></p>
+          <div class="summary-actions">
+            <p id="summaryStatus" role="status"></p>
+            <button type="button" id="cancelSummary">ยกเลิก</button
+            ><button type="button" id="sendSummary" class="primary">
+              ส่งและสรุป
+            </button>
+          </div>
+        </section>
+        <section
+          id="summaryResult"
+          class="summary"
+          aria-labelledby="summaryResultTitle"
+          hidden
+        >
+          <div class="summary-head">
+            <h2 id="summaryResultTitle" tabindex="-1">สรุปภาพรวม</h2>
+            <span id="summaryTime"></span>
+          </div>
+          <p id="summaryHeadline"></p>
+          <ul id="summaryPoints"></ul>
+          <div class="summary-actions">
+            <p>AI อาจสรุปผิด กดชื่อโปรเจกต์เพื่อดูข้อมูลจริง</p>
+            <button type="button" id="summaryAgain">สรุปใหม่</button
+            ><button type="button" id="closeSummary">ปิด</button>
+          </div>
+        </section>
         <div id="dashboardContent"></div>
       </section>
       <section id="followupsPage" class="app-page" hidden>

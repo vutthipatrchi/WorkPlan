@@ -3,6 +3,49 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import { summarize as askClaude, SummaryError } from "./claude.mjs";
+
+const MAX_BODY = 400_000;
+async function readText(req) {
+  if (!req.headers["content-type"]?.includes("application/json"))
+    throw new SummaryError("รูปแบบคำขอไม่ถูกต้อง", 400);
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY)
+      throw new SummaryError("ข้อมูลมากเกินไป ลองไม่ส่งโน้ต", 413);
+    chunks.push(chunk);
+  }
+  let text;
+  try {
+    text = JSON.parse(Buffer.concat(chunks).toString("utf8"))?.text;
+  } catch {}
+  if (typeof text !== "string" || !text.trim())
+    throw new SummaryError("รูปแบบคำขอไม่ถูกต้อง", 400);
+  return text;
+}
+/** Answers the one request that leaves this computer, when the person asks. */
+async function handleSummary(req, res, summarize) {
+  const json = (value, status) => {
+    res.writeHead(status, { "Content-Type": "application/json;charset=utf-8" });
+    res.end(JSON.stringify(value));
+  };
+  // Stop the work, and the cost, when the page cancels or is closed.
+  const cancelled = new AbortController();
+  res.once("close", () => cancelled.abort());
+  try {
+    const text = await readText(req);
+    json(await summarize(text, { signal: cancelled.signal }), 200);
+  } catch (e) {
+    if (res.destroyed) return;
+    if (e instanceof SummaryError) json({ error: e.message }, e.status);
+    else {
+      console.error(e);
+      json({ error: "สรุปไม่สำเร็จ กรุณาลองใหม่" }, 500);
+    }
+  }
+}
 function browser(url) {
   const command =
       process.platform === "win32"
@@ -26,6 +69,7 @@ export async function createLocalServer({
   port = 4777,
   openBrowser = false,
   dev = false,
+  summarize = askClaude,
 } = {}) {
   const origin = `http://127.0.0.1:${port}`,
     web = fileURLToPath(new URL("../dist/", import.meta.url));
@@ -45,6 +89,16 @@ export async function createLocalServer({
     const u = new URL(req.url, originNow),
       url = u.pathname;
     try {
+      if (url === "/api/summary" && req.method === "POST") {
+        // Other sites open in the browser must not spend the credits.
+        if (req.headers.origin !== originNow) {
+          res.writeHead(403);
+          res.end();
+          return;
+        }
+        await handleSummary(req, res, summarize);
+        return;
+      }
       if (req.method !== "GET" && req.method !== "HEAD") {
         res.writeHead(405);
         res.end();

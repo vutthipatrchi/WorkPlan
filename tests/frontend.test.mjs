@@ -111,6 +111,7 @@ assert.equal(
 const app = await createLocalServer({ port: 0 });
 const windows = [];
 const requests = [];
+let summaryReply = () => assert.fail("Nothing should be sent yet");
 const downloads = [];
 const waitFor = async (predicate) => {
   for (let i = 0; i < 100; i++) {
@@ -145,8 +146,9 @@ try {
         };
         window.URL.revokeObjectURL = () => {};
         window.HTMLAnchorElement.prototype.click = function () {};
-        window.fetch = async (url) => {
-          requests.push(String(url));
+        window.fetch = async (url, options = {}) => {
+          requests.push({ url: String(url), options });
+          if (url === "/api/summary") return summaryReply(options);
           throw Error("Unexpected test request: " + url);
         };
         window.HTMLDialogElement.prototype.showModal = function () {
@@ -793,7 +795,167 @@ try {
     JSON.parse(finalWindow.localStorage.getItem("ba-dayplan-v1")).tasks.length,
     4,
   );
-  assert.deepEqual(requests, [], "The app sends nothing anywhere");
+  assert.deepEqual(requests, [], "Nothing leaves without being asked");
+
+  // The summary: what is sent is what was shown, without people's names.
+  const at = "2026-12-12T03:00:00.000Z";
+  const member = (id, name, role) => ({ id, name, role, note: "" });
+  const blank = {
+    brief: "",
+    goal: "",
+    sponsor: "",
+    owner: "",
+    priority: "normal",
+    milestone: "",
+    milestoneDate: "",
+    measure: "",
+    baseline: "",
+    target: "",
+    actual: "",
+    evidence: "",
+    notes: "",
+  };
+  const job = (id, title, status, more = {}) => ({
+    id,
+    title,
+    category: "other",
+    date: "",
+    start: "",
+    end: "",
+    project: "Buying",
+    projectId: "p1",
+    status,
+    priority: "normal",
+    notes: "",
+    ...more,
+  });
+  const summaryWindow = await open(
+    JSON.stringify({
+      version: 1,
+      sample: false,
+      projects: [
+        {
+          ...blank,
+          id: "p1",
+          name: "Buying <b>",
+          status: "blocked",
+          members: [
+            member("m1", "Somchai", "owner"),
+            member("m2", "เอ", "support"),
+          ],
+          updates: [
+            ...Array.from({ length: 11 }, (_, i) => ({
+              id: "n" + i,
+              at,
+              text: "old note " + i,
+            })),
+            { id: "n99", at: "2026-12-13T03:00:00.000Z", text: "Ask somchai" },
+          ],
+        },
+        {
+          ...blank,
+          id: "p2",
+          name: "Finished one",
+          status: "done",
+          members: [member("m3", "Hidden", "owner")],
+        },
+      ],
+      tasks: [
+        job("t1", "Write TOR", "todo"),
+        job("t2", "Meet supplier", "done", {
+          updates: [{ id: "u1", at, text: "", status: "done" }],
+        }),
+      ],
+      followups: [
+        {
+          id: "f1",
+          projectId: "p1",
+          question: "Budget?",
+          owner: "Malee",
+          resolution: "",
+          type: "waiting",
+          status: "open",
+          dueDate: "",
+        },
+      ],
+    }),
+  );
+  const page = summaryWindow.document,
+    at$ = (id) => page.getElementById(id);
+  page.querySelector('[data-page="dashboard"]').click();
+  assert.equal(at$("startSummary").hidden, false);
+  at$("startSummary").click();
+  assert.equal(at$("summaryCheck").hidden, false);
+  assert.equal(page.activeElement, at$("summaryCheckTitle"));
+  const shown = at$("summaryText").textContent;
+  assert.match(shown, /โปรเจกต์ 1: Buying <b>\nสถานะ: ติดขัด/);
+  assert.match(shown, /ผู้รับผิดชอบหลัก: คนที่ 1\nผู้สนับสนุน: คนที่ 2/);
+  assert.match(shown, /Write TOR \(ยังไม่เริ่ม\)/);
+  assert.match(shown, /Meet supplier \(2026-12-12\)/);
+  assert.match(shown, /Budget\? \(รอข้อมูล \/ คำตอบ, คนที่ 3\)/);
+  assert.match(shown, /โน้ต 10 จาก 12 ข้อ:\n- Ask คนที่ 1/);
+  assert.doesNotMatch(shown, /somchai|malee|เอ\n|finished one|hidden/i);
+  const toggle = (id, on) => {
+    at$(id).checked = on;
+    at$(id).dispatchEvent(new summaryWindow.Event("change"));
+  };
+  toggle("summaryNotes", false);
+  assert.doesNotMatch(at$("summaryText").textContent, /note|Ask/);
+  toggle("summaryHideNames", false);
+  assert.match(at$("summaryText").textContent, /Somchai/);
+  toggle("summaryHideNames", true);
+  assert.equal(requests.length, 0, "Looking at the text sends nothing");
+
+  summaryReply = () =>
+    Response.json({ error: "ยังไม่ได้ตั้งค่า" }, { status: 503 });
+  at$("sendSummary").click();
+  await waitFor(() => at$("summaryError").textContent === "ยังไม่ได้ตั้งค่า");
+  assert.equal(at$("sendSummary").disabled, false);
+  assert.equal(at$("summaryResult").hidden, true);
+
+  // Cancelled while waiting: a late answer must not open the result.
+  let late;
+  summaryReply = () => new Promise((resolve) => (late = resolve));
+  at$("sendSummary").click();
+  await waitFor(() => late);
+  assert.equal(at$("sendSummary").disabled, true);
+  at$("cancelSummary").click();
+  assert(requests.at(-1).options.signal.aborted);
+  late(Response.json({ headline: "late", points: [] }));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(at$("summaryResult").hidden, true);
+
+  at$("startSummary").click();
+  summaryReply = () =>
+    Response.json({
+      headline: "คนที่ 1 ถืองานหลัก <img>",
+      points: [
+        { project: 1, title: "x", text: "รอคนที่ 3 และคนที่ 9" },
+        { project: 0, title: "คนที่ 2", text: "y" },
+      ],
+    });
+  const checked = at$("summaryText").textContent;
+  at$("sendSummary").click();
+  await waitFor(() => !at$("summaryResult").hidden);
+  assert.equal(JSON.parse(requests.at(-1).options.body).text, checked);
+  assert.equal(at$("summaryHeadline").textContent, "Somchai ถืองานหลัก <img>");
+  const points = [...page.querySelectorAll("#summaryPoints li")];
+  assert.equal(points[0].querySelector("button").textContent, "Buying <b>");
+  assert.match(points[0].textContent, /ติดขัดรอMalee และคนที่ 9/);
+  assert.match(points[1].textContent, /เอ/);
+  points[0].querySelector("button").click();
+  assert.equal(at$("projectsPage").hidden, false);
+  page.querySelector('[data-page="dashboard"]').click();
+  assert.equal(at$("summaryResult").hidden, false, "Kept while looking around");
+  at$("closeSummary").click();
+  assert.equal(at$("startSummary").hidden, false);
+  assert(
+    !JSON.stringify({ ...summaryWindow.localStorage }).includes("ถืองานหลัก"),
+    "The summary is not stored",
+  );
+  console.log(
+    "PASS: summary shows what will be sent, hides names, sends only when asked, reports failures, cancels, and puts names and projects back.",
+  );
   console.log(
     "PASS: project creation/rename, task linking/completion, progress log/untimed tasks/waiting status/project notes/members/dashboard/quick to-dos/finish times, followups/report, email drafts, no network requests, export/import validation and persistence.",
   );

@@ -160,12 +160,97 @@
 .matrix tfoot :is(th, td) {
   border-bottom: 0;
 }
+/* The summary from Claude, between the heading and the charts. */
+.summary {
+  max-width: 760px;
+  margin-bottom: 36px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ink);
+}
+.summary h2:focus {
+  outline: none;
+}
+.summary > p {
+  font-size: 14px;
+}
+.summary-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0 0;
+  font-size: 15px;
+  color: var(--ink);
+}
+.summary-option input {
+  margin-top: 3px;
+}
+#summaryText {
+  max-height: 300px;
+  margin: 14px 0 8px;
+  padding: 14px 16px;
+  overflow: auto;
+  border-radius: 4px;
+  background: var(--wash);
+  font: inherit;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#summaryText:focus-visible {
+  outline: 2px solid var(--blue);
+}
+.summary-head,
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.summary-head {
+  justify-content: space-between;
+  align-items: baseline;
+}
+.summary-head span,
+.summary-actions p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.summary-actions {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+.summary-actions p {
+  flex: 1 1 220px;
+}
+#summaryHeadline {
+  margin: 4px 0 12px;
+  font-size: 15px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+#summaryPoints {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#summaryPoints li {
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#summaryPoints .textbtn {
+  text-align: left;
+  white-space: normal;
+}
 @media (max-width: 1100px) {
   #dashboardContent {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 560px) {
+  .summary-actions p {
+    flex-basis: 100%;
+  }
   .matrix :is(th, td):first-child {
     min-width: 130px;
     max-width: 150px;
