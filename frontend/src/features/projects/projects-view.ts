@@ -22,7 +22,6 @@ import {
 } from "../../types/constants";
 import { updateDay, updateTime } from "../planner/progress";
 import { dashboardHtml } from "../dashboard/dashboard";
-import { renderSummary } from "../dashboard/summary";
 import { renderStories } from "../portfolio/portfolio";
 import { membersHtml, membersText, peopleOptions } from "./members";
 import {
@@ -304,11 +303,9 @@ export function renderPortfolio() {
     renderProjectList();
     renderProjectDetail();
     renderFollowups();
-    const unfinished = STATUS_ORDER.filter((s) => s !== "done").flatMap(
-      projectsIn,
+    $("#dashboardContent").innerHTML = dashboardHtml(
+      STATUS_ORDER.filter((s) => s !== "done").flatMap(projectsIn),
     );
-    renderSummary(unfinished);
-    $("#dashboardContent").innerHTML = dashboardHtml(unfinished);
     renderStories();
   });
   const open = workspace.followups.filter((f) => f.status === "open"),

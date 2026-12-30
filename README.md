@@ -12,10 +12,6 @@ Requires Node.js 22.13+ (or a newer supported release).
 
 Stop the previous server before changing between development and normal use. Both modes use port 4777 so the existing browser data keeps its original origin. Use the same browser profile as before. Export a backup from the app before testing changes with important data.
 
-## Claude summary (optional)
-
-The Dashboard can ask Claude for a short summary of the unfinished projects. Copy `.env.example` to `.env`, put a Claude API key in it, and restart the app. The key stays on the server side and `.env` is ignored by Git. The user sees the exact text before it is sent, and names of the people involved are replaced by default. API use is billed separately from claude.ai plans. Everything else works without a key.
-
 ## Portfolio
 
 The menu's Portfolio page drafts one page per chosen project for job interviews: role, before and after, problem, work, obstacles, and lessons. Edits are stored with the project (so they are in backups) without changing the project itself. The name and the choice of projects stay in the browser. Printing uses the browser's own PDF export; nothing is sent anywhere.
@@ -53,8 +49,8 @@ See [project structure](docs/STRUCTURE.md) for the full tree and where to make c
 
 ## Module architecture
 
-All frontend features are TypeScript ES modules checked in strict mode. There is no classic-script loader or window.workplanStorage bridge. Shared workspace data lives in one state module; event handlers update it and explicitly render affected views. Existing localStorage keys and backup JSON format are preserved. The backend serves the app to this computer only. Its one API route, `POST /api/summary`, passes text to Claude when the user asks for a summary; nothing else leaves the browser. Persisted data is validated before startup; invalid data is left untouched instead of being replaced with sample tasks.
+All frontend features are TypeScript ES modules checked in strict mode. There is no classic-script loader or window.workplanStorage bridge. Shared workspace data lives in one state module; event handlers update it and explicitly render affected views. Existing localStorage keys and backup JSON format are preserved. The backend only serves the app to this computer; there is no API and no data leaves the browser. Persisted data is validated before startup; invalid data is left untouched instead of being replaced with sample tasks.
 
 Development unregisters this app's offline worker and clears only its caches, leaving localStorage unchanged. Production generates a versioned offline shell including all build assets. After a production update, close all WorkPlan tabs and reopen so a waiting worker can activate.
 
-Tests use a simulated DOM and never contact Claude; real browser layout still needs manual verification. See [Thai usage guide](docs/README-TH.md) for the existing features and data handling.
+Tests use a simulated DOM; real browser layout still needs manual verification. See [Thai usage guide](docs/README-TH.md) for the existing features and data handling.

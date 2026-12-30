@@ -4,7 +4,6 @@ import { initializePlanner } from "./features/planner/planner";
 import { render } from "./features/planner/planner-view";
 import { showPage } from "./features/projects/projects-view";
 import { initializeProjects } from "./features/projects/projects";
-import { initializeSummary } from "./features/dashboard/summary";
 import { initializePortfolio } from "./features/portfolio/portfolio";
 import { initializeEmail } from "./features/email/email";
 import { initializeDialogs } from "./components/dialog";
@@ -16,7 +15,6 @@ async function start(): Promise<void> {
   initializePlanner();
   initializeEmail();
   initializeProjects();
-  initializeSummary();
   initializePortfolio();
   render();
   showPage("projects");
