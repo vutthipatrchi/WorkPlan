@@ -63,6 +63,9 @@ interface Elements {
   "#content": HTMLElement;
   "#projectsPage": HTMLElement;
   "#newProject": HTMLButtonElement;
+  "#quickProject": HTMLFormElement;
+  "#newProjectName": HTMLInputElement;
+  "#quickProjectMessage": HTMLElement;
   "#projectSearch": HTMLInputElement;
   "#projectCards": HTMLElement;
   "#followupsPage": HTMLElement;
@@ -123,6 +126,7 @@ interface Elements {
   "#projectOptions": HTMLElement;
   "#projectDialog": HTMLDialogElement;
   "#projectForm": Form_projectForm;
+  "#projectMore": HTMLDetailsElement;
   "#projectMessage": HTMLElement;
   "#deleteProject": HTMLButtonElement;
   "#followupDialog": HTMLDialogElement;
@@ -203,19 +207,25 @@ export function keepFocus(update: () => void): void {
   const active = document.activeElement;
   const key =
     active instanceof HTMLElement
-      ? ["check", "edit", "projectDetail", "jump"].find(
+      ? ["check", "edit", "projectDetail", "jump", "keep"].find(
           (k) => active.dataset[k],
         )
       : undefined;
   const value = key && (active as HTMLElement).dataset[key];
+  const isText = (el: unknown): el is HTMLInputElement | HTMLTextAreaElement =>
+    el instanceof HTMLTextAreaElement ||
+    (el instanceof HTMLInputElement && el.type === "text");
+  const caret = isText(active)
+    ? [active.selectionStart, active.selectionEnd]
+    : null;
   update();
   if (!key || active?.isConnected) return;
   const attr = key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
-  [
+  const next = [
     ...document.querySelectorAll<HTMLElement>(
       `.app-page:not([hidden]) [data-${attr}]`,
     ),
-  ]
-    .find((el) => el.dataset[key] === value)
-    ?.focus({ preventScroll: true });
+  ].find((el) => el.dataset[key] === value);
+  next?.focus({ preventScroll: true });
+  if (caret && isText(next)) next.setSelectionRange(caret[0], caret[1]);
 }

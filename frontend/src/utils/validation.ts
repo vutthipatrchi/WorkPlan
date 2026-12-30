@@ -45,16 +45,32 @@ export const validSlot = (start: unknown, end: unknown): boolean =>
     end > start);
 export const validTaskStatus = (value: unknown): boolean =>
   Object.hasOwn(TASK_STATUS, String(value));
-function validUpdate(u: unknown): boolean {
+const validProjectStatus = (value: unknown): boolean =>
+  Object.hasOwn(PROJECT_STATUS, String(value));
+/** A project is the notebook itself, so its log may hold more, longer notes. */
+export const PROJECT_NOTE_MAX = 10000;
+/** Data saved before the log existed has none. */
+function validUpdates(
+  updates: unknown,
+  validStatus: (value: unknown) => boolean,
+  maxText: number,
+  maxCount: number,
+): boolean {
   return (
-    isRecord(u) &&
-    required(u, "id", 100) &&
-    text(u, "text", 3000) &&
-    typeof u.at === "string" &&
-    Number.isFinite(Date.parse(u.at)) &&
-    (u.status === undefined || validTaskStatus(u.status)) &&
-    // A note without text is only a record of a status change.
-    (!!(u.text as string).trim() || u.status !== undefined)
+    updates === undefined ||
+    (Array.isArray(updates) &&
+      updates.length <= maxCount &&
+      updates.every(
+        (u) =>
+          isRecord(u) &&
+          required(u, "id", 100) &&
+          text(u, "text", maxText) &&
+          typeof u.at === "string" &&
+          Number.isFinite(Date.parse(u.at)) &&
+          (u.status === undefined || validStatus(u.status)) &&
+          // A note without text is only a record of a status change.
+          (!!(u.text as string).trim() || u.status !== undefined),
+      ))
   );
 }
 export function validTask(t: unknown): t is Task {
@@ -71,10 +87,7 @@ export function validTask(t: unknown): t is Task {
     // A time slot belongs to a day.
     (!!t.date || t.start === "") &&
     validSlot(t.start, t.end) &&
-    (t.updates === undefined ||
-      (Array.isArray(t.updates) &&
-        t.updates.length <= 500 &&
-        t.updates.every(validUpdate))) &&
+    validUpdates(t.updates, validTaskStatus, 3000, 500) &&
     (t.dueDate === undefined || date(t.dueDate)) &&
     (t.emailSource === undefined || validEmailSource(t.emailSource)) &&
     (t.projectId === undefined || typeof t.projectId === "string") &&
@@ -111,7 +124,8 @@ export function validProject(p: unknown): p is Project {
               : 300,
       ),
     ) &&
-    Object.hasOwn(PROJECT_STATUS, String(p.status)) &&
+    validProjectStatus(p.status) &&
+    validUpdates(p.updates, validProjectStatus, PROJECT_NOTE_MAX, 10000) &&
     priority(p.priority) &&
     date(p.milestoneDate)
   );

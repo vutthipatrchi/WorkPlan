@@ -41,8 +41,8 @@
 }
 .project-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 5px 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
   width: 100%;
   padding: 11px 20px 12px var(--gutter);
   border: 0;
@@ -67,40 +67,23 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-.project-item-count {
-  color: var(--muted);
+.project-item-done,
+.project-item-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 14px;
 }
 .project-item-meta {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
 }
-.segments {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 2px;
-  height: 6px;
+#quickProject {
+  padding: 20px 20px 0 var(--gutter);
+  border-top: 1px solid var(--line);
 }
-.segments.dense {
-  gap: 0;
-}
-.segments i {
-  flex: 1;
-  background: var(--line);
-}
-.segments .done {
-  background: var(--ink);
-}
-.segments .progress {
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--ink) 0 2px,
-    var(--line) 2px 5px
-  );
+#quickProject label {
+  margin: 0;
 }
 
 .split-detail {
@@ -138,42 +121,18 @@
 .block {
   margin-top: 26px;
 }
-.block-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 8px;
-}
-.block-head h3 {
+.block > h3 {
+  margin-bottom: 4px;
   font-size: 18px;
-}
-.block-head h3 span {
-  margin-left: 6px;
-  color: var(--muted);
-  font-size: 15px;
-  font-weight: 400;
 }
 .block-empty {
   padding: 10px 0;
 }
-.block > .segments {
-  height: 8px;
-  margin-bottom: 6px;
-}
-.task-day h3 {
-  padding: 16px 0 4px;
-  border-bottom: 1px solid var(--edge);
-  font-size: 15px;
-}
-.task-day h3 span {
+.block > h3 span {
   margin-left: 4px;
   color: var(--muted);
+  font-size: 15px;
   font-weight: 400;
-}
-.done-tasks summary {
-  padding: 14px 0 8px;
-  color: var(--muted);
 }
 
 /* Waiting on someone: the person comes first */
@@ -238,47 +197,10 @@
 .detail-side > :last-child {
   border-bottom: 0;
 }
-.detail-side h3,
 .facts dt {
   color: var(--muted);
   font-size: 14px;
   font-weight: 400;
-}
-.big {
-  margin: 2px 0;
-  color: var(--ink);
-  font-size: 30px;
-  line-height: 1.35;
-  font-weight: 700;
-}
-.big.late {
-  color: var(--red);
-}
-.big.none {
-  font-size: 18px;
-  font-weight: 400;
-}
-.milestone strong {
-  color: var(--ink);
-}
-.metric dl div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 16px;
-  padding: 5px 0;
-}
-.metric dt {
-  flex: none;
-}
-.metric dd {
-  font-size: 17px;
-  font-weight: 700;
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-.facts:empty {
-  display: none;
 }
 .facts div + div {
   margin-top: 16px;
@@ -287,10 +209,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.missing {
-  font-size: 14px;
-}
-
 @media (max-width: 1180px) {
   .detail-body {
     grid-template-columns: minmax(0, 1fr);
@@ -351,49 +269,100 @@
   }
 }
 
-/* Work grouped by status. */
-.task-group h3 small {
-  margin-left: 4px;
-  color: var(--muted);
-  font-size: 14px;
+/* To-dos carry the times; notes are only reminders. */
+.note-form {
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}
+.note-form:focus-within {
+  border-color: var(--blue);
+}
+.note-form textarea {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  padding: 0;
+  border: 0;
+}
+.note-form textarea:focus-visible {
+  outline: 0;
+}
+.note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+.note-actions .error {
+  margin-right: auto;
+}
+.todo-row {
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+}
+.todo-row .task-title {
   font-weight: 400;
 }
-
-/* Project activity: newest notes across its tasks. */
-.activity ol {
-  margin: 8px 0 12px;
+.todo-add {
+  padding: 0;
+}
+.todo-add input {
+  width: 100%;
+  margin-top: 8px;
+}
+.note-list {
+  margin: 6px 0 0;
   padding: 0;
   list-style: none;
 }
-.activity-row {
-  display: block;
-  width: 100%;
-  min-height: 0;
-  padding: 8px 0;
-  border: 0;
+.note-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 14px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
+}
+.note-row .note-form {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.note-task {
+  font-size: 14px;
   text-align: left;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
-.activity-row:hover {
-  background: transparent;
-  color: var(--blue);
+.note-text {
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-.activity-row small {
-  display: block;
-  color: var(--muted);
+.note-tools {
+  display: flex;
+  gap: 12px;
   font-size: 13px;
+  opacity: 0;
 }
-.activity-row span {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 14px;
+.note-row:is(:hover, :focus-within) .note-tools {
+  opacity: 1;
 }
-.activity li:last-child .activity-row {
-  border-bottom: 0;
+@media (hover: none) {
+  .note-tools {
+    opacity: 1;
+  }
+}
+.show-all {
+  margin-top: 12px;
+}
+.detail-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+#projectMore > summary {
+  margin-bottom: 14px;
+  color: var(--blue);
 }

@@ -5,12 +5,7 @@ import {
   projectFollowups,
   projectName,
 } from "../../state/workspace";
-import type {
-  Followup,
-  Project,
-  Task,
-  TaskStatus,
-} from "../../types/workspace";
+import type { Followup, Project, Task } from "../../types/workspace";
 import { $, esc, keepFocus } from "../../utils/dom";
 import {
   localDate,
@@ -18,8 +13,6 @@ import {
   addDays,
   daysFromToday,
   dueText,
-  fmt,
-  relativeDay,
   shortDay,
 } from "../../utils/date";
 import {
@@ -27,8 +20,15 @@ import {
   FOLLOWUP_TYPE,
   TASK_STATUS,
 } from "../../types/constants";
-import { taskRow } from "../planner/task-row";
-import { updateTime } from "../planner/progress";
+import { updateDay, updateTime } from "../planner/progress";
+import {
+  drafts,
+  finished,
+  finishedAt,
+  lastTouched,
+  newest,
+  notesHtml,
+} from "./project-log";
 
 /** List entry for tasks that belong to no project, so none are hidden. */
 const UNASSIGNED = "__unassigned";
@@ -76,27 +76,26 @@ const isLate = (f: Followup): boolean =>
   f.status === "open" && !!f.dueDate && f.dueDate < localDate(new Date());
 const unassigned = (): Task[] => workspace.tasks.filter((t) => !t.projectId);
 
-/** One segment per task, so the bar shows how many there are, not only a ratio. */
-function progressBar(tasks: Task[]): string {
-  const order = { done: 0, progress: 1, waiting: 2, todo: 3 };
-  return tasks.length
-    ? `<span class="segments${tasks.length > 24 ? " dense" : ""}" aria-hidden="true">${[
-        ...tasks,
-      ]
-        .sort((a, b) => order[a.status] - order[b.status])
-        .map((t) => `<i class="${t.status}"></i>`)
-        .join("")}</span>`
-    : "";
-}
+/** Projects of one status, the one worked on most recently first. */
+const projectsIn = (status: Project["status"]): Project[] =>
+  workspace.projects
+    .filter((p) => p.status === status)
+    .map((p) => ({ p, at: lastTouched(p) }))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map(({ p }) => p);
 function projectItem(p: Project): string {
   const ts = projectTasks(p.id),
-    open = projectFollowups(p.id).filter((f) => f.status === "open"),
-    late = open.filter(isLate).length,
-    milestoneLate =
-      p.status !== "done" &&
-      !!p.milestoneDate &&
-      daysFromToday(p.milestoneDate) < 0;
-  return `<button class="project-item" data-project-detail="${esc(p.id)}" aria-pressed="${p.id === workspaceUI.selectedProject}"><span class="project-item-name">${esc(p.name)}${p.priority === "high" ? ' <span class="mark strong">สำคัญ</span>' : ""}</span><span class="project-item-count">${ts.length ? `${ts.filter((t) => t.status === "done").length}/${ts.length}` : "ไม่มีงาน"}</span>${progressBar(ts)}<span class="project-item-meta"><span class="${milestoneLate ? "late" : ""}">${p.milestoneDate ? `${esc(shortDay(p.milestoneDate))} · ${relativeDay(p.milestoneDate)}` : "ยังไม่กำหนดวันส่ง"}</span>${open.length ? `<span class="${late ? "late" : ""}">รอ ${open.length} เรื่อง</span>` : ""}</span></button>`;
+    latest = finished(ts)[0],
+    left = ts.filter((t) => t.status !== "done").length,
+    waiting = projectFollowups(p.id).filter((f) => f.status === "open").length,
+    meta = [
+      latest &&
+        finishedAt(latest) &&
+        `เสร็จล่าสุด ${updateDay(finishedAt(latest))}`,
+      left && `เหลือ ${left}`,
+      waiting && `รอ ${waiting} เรื่อง`,
+    ].filter(Boolean);
+  return `<button class="project-item" data-project-detail="${esc(p.id)}" aria-pressed="${p.id === workspaceUI.selectedProject}"><span class="project-item-name">${esc(p.name)}${p.priority === "high" ? ' <span class="mark strong">สำคัญ</span>' : ""}</span>${latest ? `<span class="project-item-done">✓ ${esc(latest.title)}</span>` : ""}<span class="project-item-meta">${esc(meta.join(" · ")) || "ยังไม่มีสิ่งที่ต้องทำ"}</span></button>`;
 }
 function renderProjectList(): void {
   const host = $("#projectCards"),
@@ -104,18 +103,10 @@ function renderProjectList(): void {
     wasOpen = [
       ...host.querySelectorAll<HTMLDetailsElement>("details[open]"),
     ].map((d) => d.dataset.group);
-  const found = workspace.projects.filter((p) =>
-    (p.name + " " + p.owner + " " + p.sponsor).toLowerCase().includes(q),
-  );
-  const rank = { high: 0, normal: 1, low: 2 };
   const groups = STATUS_ORDER.map((status) => {
-    const items = found
-      .filter((p) => p.status === status)
-      .sort(
-        (a, b) =>
-          rank[a.priority] - rank[b.priority] ||
-          (a.milestoneDate || "9999").localeCompare(b.milestoneDate || "9999"),
-      );
+    const items = projectsIn(status).filter((p) =>
+      (p.name + " " + p.owner + " " + p.sponsor).toLowerCase().includes(q),
+    );
     if (!items.length) return "";
     const title = `${PROJECT_STATUS[status]} <span>${items.length}</span>`,
       body = items.map(projectItem).join("");
@@ -134,55 +125,38 @@ function renderProjectList(): void {
         ? '<p class="list-empty">ไม่พบโปรเจกต์ที่ค้นหา</p>'
         : '<p class="list-empty">ยังไม่มีโปรเจกต์</p>')) +
     (loose.length && !q
-      ? `<section class="project-group"><button class="project-item" data-project-detail="${UNASSIGNED}" aria-pressed="${workspaceUI.selectedProject === UNASSIGNED}"><span class="project-item-name">งานที่ไม่มีโปรเจกต์</span><span class="project-item-count">${loose.filter((t) => t.status === "done").length}/${loose.length}</span></button></section>`
+      ? `<section class="project-group"><button class="project-item" data-project-detail="${UNASSIGNED}" aria-pressed="${workspaceUI.selectedProject === UNASSIGNED}"><span class="project-item-name">งานที่ไม่มีโปรเจกต์</span><span class="project-item-meta">เหลือ ${loose.filter((t) => t.status !== "done").length} จาก ${loose.length} งาน</span></button></section>`
       : "");
 }
-/** Open work by status, nearest day first; finished work folded away. */
-const STATUS_GROUPS: [TaskStatus, string][] = [
-  ["progress", "กำลังทำ"],
-  ["waiting", "รอคนอื่น"],
-  ["todo", "ยังไม่เริ่ม"],
-];
+/** Dated work first, by day; the rest in the order it was added. */
 const byNext = (a: Task, b: Task): number =>
   (a.date || "9999").localeCompare(b.date || "9999") ||
   a.start.localeCompare(b.start);
-function tasksByStatus(tasks: Task[]): string {
+/** One thing to do, or done: tick it, or press the name to open it. */
+function todoRow(t: Task): string {
+  const done = t.status === "done",
+    at = finishedAt(t),
+    meta = done
+      ? // Older data knows the day it was finished, not the time.
+        [at && (at.length > 10 ? updateTime(at) : updateDay(at))]
+      : [
+          t.date && shortDay(t.date) + (t.start ? " " + t.start : ""),
+          t.dueDate && dueText(t.dueDate),
+        ],
+    late = !done && !!t.dueDate && daysFromToday(t.dueDate) < 0;
+  return `<div class="task-row todo-row${done ? " is-done" : ""}"><input type="checkbox" aria-label="ทำเครื่องหมายเสร็จ ${esc(t.title)}" data-check="${esc(t.id)}" ${done ? "checked" : ""}><div class="task-main"><button class="task-title" data-edit="${esc(t.id)}">${esc(t.title)}</button>${t.priority === "high" && !done ? '<span class="mark strong">สำคัญ</span>' : ""}${t.status === "progress" || t.status === "waiting" ? `<span class="mark${t.status === "waiting" ? " is-waiting" : ""}">${TASK_STATUS[t.status]}</span>` : ""}</div><span class="task-due${late ? " late" : ""}">${esc(meta.filter(Boolean).join(" · "))}</span></div>`;
+}
+/** What is left, then what was finished and when. */
+function todoSections(listId: string, tasks: Task[], add = ""): string {
   const open = tasks.filter((t) => t.status !== "done").sort(byNext),
-    done = tasks
-      .filter((t) => t.status === "done")
-      .sort((a, b) =>
-        (b.completedAt || b.date).localeCompare(a.completedAt || a.date),
-      );
-  const groups = STATUS_GROUPS.map(([status, label]) => {
-    const ts = open.filter((t) => t.status === status);
-    return ts.length
-      ? `<section class="task-day task-group ${status}"><h3>${label} <small>${ts.length}</small></h3>${ts.map((t) => taskRow(t, { when: true })).join("")}</section>`
-      : "";
-  });
+    done = finished(tasks),
+    { shown, more } = newest("done:" + listId, done, 5);
   return (
-    (groups.join("") ||
-      `<p class="block-empty">${done.length ? "งานเสร็จครบแล้ว" : "ยังไม่มีงานในโปรเจกต์นี้"}</p>`) +
+    `<section class="block todo-open"><h3>ต้องทำต่อ</h3>${open.map(todoRow).join("")}${add}</section>` +
     (done.length
-      ? `<details class="done-tasks" data-done><summary>เสร็จแล้ว ${done.length} งาน</summary>${done.map((t) => taskRow(t, { when: true })).join("")}</details>`
+      ? `<section class="block todo-done"><h3>ทำแล้ว <span>${done.length}</span></h3>${shown.map(todoRow).join("")}${more}</section>`
       : "")
   );
-}
-/** The newest progress notes and status changes across a project's tasks. */
-function activity(ts: Task[], projectId: string): string {
-  const items = ts
-    .flatMap((t) => (t.updates || []).map((u) => ({ t, u })))
-    .sort((a, b) => b.u.at.localeCompare(a.u.at))
-    .slice(0, 8);
-  return `<section class="activity"><h3>ความเคลื่อนไหวล่าสุด</h3>${
-    items.length
-      ? `<ol>${items
-          .map(
-            ({ t, u }) =>
-              `<li><button class="activity-row" data-edit="${esc(t.id)}"><small>${esc(updateTime(u.at))} · ${esc(t.title)}</small><span>${esc(u.text || (u.status ? "เปลี่ยนเป็น " + TASK_STATUS[u.status] : ""))}</span></button></li>`,
-          )
-          .join("")}</ol>`
-      : "<p>ยังไม่มีอัปเดต เปิดงานแล้วจดความคืบหน้าได้เลย</p>"
-  }<button class="textbtn" data-report-project="${esc(projectId)}">ร่างอัปเดต CEO จากโปรเจกต์นี้</button></section>`;
 }
 function followupRow(f: Followup, withProject: boolean): string {
   const late = isLate(f);
@@ -191,43 +165,57 @@ function followupRow(f: Followup, withProject: boolean): string {
 function fact(title: string, value: string): string {
   return value ? `<div><dt>${title}</dt><dd>${esc(value)}</dd></div>` : "";
 }
+/** What is known about the project; nothing is shown for what was left empty. */
+function projectFacts(p: Project): string {
+  const measured = p.measure || p.baseline || p.target || p.actual;
+  return (
+    fact(
+      "กำหนดส่งถัดไป",
+      [p.milestone, p.milestoneDate && shortDay(p.milestoneDate)]
+        .filter(Boolean)
+        .join(" · "),
+    ) +
+    fact("โจทย์", p.brief) +
+    fact("เป้าหมายและขอบเขต", p.goal) +
+    (measured
+      ? fact(
+          p.measure || "ตัวชี้วัด",
+          [
+            p.baseline && "ก่อนปรับ " + p.baseline,
+            p.target && "เป้าหมาย " + p.target,
+            p.actual && "ผลจริง " + p.actual,
+          ]
+            .filter(Boolean)
+            .join("\n") || "ยังไม่วัดผล",
+        )
+      : "") +
+    fact("แหล่งข้อมูล", p.evidence) +
+    fact("ข้อมูลเพิ่มเติม", p.notes)
+  );
+}
 function projectDetail(p: Project): string {
-  const ts = projectTasks(p.id),
+  const id = esc(p.id),
     waiting = projectFollowups(p.id)
       .filter((f) => f.status === "open")
       .sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999")),
-    done = ts.filter((t) => t.status === "done").length,
-    id = esc(p.id),
     people = [
       p.owner && "ดูแลโดย " + p.owner,
       p.sponsor && "มอบหมายโดย " + p.sponsor,
     ].filter(Boolean) as string[],
-    milestoneLate =
-      p.status !== "done" &&
-      !!p.milestoneDate &&
-      daysFromToday(p.milestoneDate) < 0,
-    missing = [
-      !p.brief && "โจทย์",
-      !p.goal && "เป้าหมาย",
-      !p.measure && "ตัวชี้วัด",
-    ].filter(Boolean);
+    facts = projectFacts(p),
+    draft = (key: string): string => esc(drafts.get(key) || "");
   return `<header class="detail-head"><div><p class="project-status ${p.status}">${PROJECT_STATUS[p.status]}${p.priority === "high" ? " · ความสำคัญสูง" : ""}</p><h2>${esc(p.name)}</h2>${people.length ? `<p>${esc(people.join(" · "))}</p>` : ""}</div><div class="detail-actions"><button data-project-edit="${id}">แก้ไขโปรเจกต์</button></div></header>
 <div class="detail-body"><div class="detail-main">
-<section class="block"><div class="block-head"><h3>เรื่องที่รอ <span>${waiting.length || ""}</span></h3><button data-add-followup="${id}">เพิ่มเรื่องที่รอ</button></div>${waiting.length ? waiting.map((f) => followupRow(f, false)).join("") : '<p class="block-empty">ไม่มีเรื่องค้างรอใคร</p>'}</section>
-<section class="block"><div class="block-head"><h3>งาน <span>${ts.length ? `เสร็จ ${done} จาก ${ts.length}` : ""}</span></h3><button data-add-task="${id}">เพิ่มงานในโปรเจกต์</button></div>${progressBar(ts)}${tasksByStatus(ts)}</section>
+${todoSections(p.id, projectTasks(p.id), `<form class="todo-add" data-todo-add="${id}"><input type="text" name="title" maxlength="150" autocomplete="off" data-keep="todo:${id}" aria-label="เพิ่มสิ่งที่ต้องทำ" placeholder="+ เพิ่มสิ่งที่ต้องทำ แล้วกด Enter" value="${draft("todo:" + p.id)}"></form>`)}
+${waiting.length ? `<section class="block"><h3>เรื่องที่รอ</h3>${waiting.map((f) => followupRow(f, false)).join("")}</section>` : ""}
+<section class="block project-notes"><h3>โน้ต</h3><form class="note-form" data-note-add="${id}"><textarea id="projectNote" data-keep="note:${id}" aria-label="เพิ่มโน้ต" placeholder="จดไว้ทวนความจำ">${draft("note:" + p.id)}</textarea><div class="note-actions"><p class="error" role="status"></p><button class="primary">บันทึก</button></div></form>${notesHtml(p)}</section>
 </div><aside class="detail-side" aria-label="ข้อมูลโปรเจกต์">
-${activity(ts, p.id)}
-<section class="milestone"><h3>กำหนดส่งถัดไป</h3>${p.milestoneDate ? `<p class="big${milestoneLate ? " late" : ""}">${relativeDay(p.milestoneDate)}</p><p>${esc(fmt(parseDate(p.milestoneDate), { weekday: "long", day: "numeric", month: "long" }))}</p>` : '<p class="big none">ยังไม่กำหนดวัน</p>'}${p.milestone ? `<p><strong>${esc(p.milestone)}</strong></p>` : ""}</section>
-<section class="metric"><h3>${esc(p.measure || "ตัวชี้วัด")}</h3><dl><div><dt>ก่อนปรับ</dt><dd>${esc(p.baseline || "—")}</dd></div><div><dt>เป้าหมาย</dt><dd>${esc(p.target || "—")}</dd></div><div><dt>ผลจริง</dt><dd>${esc(p.actual || "ยังไม่วัด")}</dd></div></dl></section>
-<dl class="facts">${fact("โจทย์", p.brief)}${fact("เป้าหมายและขอบเขต", p.goal)}${fact("แหล่งข้อมูล", p.evidence)}${fact("บันทึก", p.notes)}</dl>
-${missing.length ? `<p class="missing">ยังไม่ได้ระบุ${missing.join(" ")} <button class="textbtn" data-project-edit="${id}">เติมข้อมูล</button></p>` : ""}
+${facts ? `<dl class="facts">${facts}</dl>` : ""}
+<div class="detail-links"><button class="textbtn" data-add-followup="${id}">เพิ่มเรื่องที่รอ</button><button class="textbtn" data-report-project="${id}">ร่างอัปเดต CEO จากโปรเจกต์นี้</button></div>
 </aside></div>`;
 }
 function renderProjectDetail(): void {
   const host = $("#projectDetail"),
-    keepDone =
-      host.dataset.shown === workspaceUI.selectedProject &&
-      !!host.querySelector("details[data-done][open]"),
     back =
       '<button class="detail-back" data-project-back>‹ โปรเจกต์ทั้งหมด</button>';
   const p = workspace.projects.find(
@@ -237,13 +225,10 @@ function renderProjectDetail(): void {
   else if (workspaceUI.selectedProject === UNASSIGNED)
     host.innerHTML =
       back +
-      `<header class="detail-head"><div><h2>งานที่ไม่มีโปรเจกต์</h2><p>กดชื่องานเพื่อเลือกโปรเจกต์ให้งานนั้น</p></div></header><section class="block">${tasksByStatus(unassigned())}</section>`;
+      `<header class="detail-head"><div><h2>งานที่ไม่มีโปรเจกต์</h2><p>กดชื่องานเพื่อเลือกโปรเจกต์ให้งานนั้น</p></div></header>${todoSections(UNASSIGNED, unassigned())}`;
   else
     host.innerHTML =
-      '<div class="empty"><h2>เริ่มจากโปรเจกต์แรก</h2><p>บันทึกโจทย์ เป้าหมาย และกำหนดส่ง แล้วค่อยแตกเป็นงานในตาราง</p><button class="primary" data-project-new>เปิดโปรเจกต์</button></div>';
-  host.dataset.shown = workspaceUI.selectedProject;
-  if (keepDone)
-    host.querySelector("details[data-done]")?.setAttribute("open", "");
+      '<div class="empty"><h2>เริ่มจากโปรเจกต์แรก</h2><p>ตั้งชื่อโปรเจกต์ แล้วใส่สิ่งที่ต้องทำหรือโน้ตได้เลย รายละเอียดอื่นค่อยเติมทีหลัง</p><button class="primary" data-project-new>เพิ่มโปรเจกต์</button></div>';
 }
 function ensureSelection(): void {
   const { selectedProject } = workspaceUI;
@@ -252,13 +237,7 @@ function ensureSelection(): void {
     (selectedProject === UNASSIGNED && unassigned().length)
   )
     return;
-  const first = STATUS_ORDER.flatMap((s) =>
-    workspace.projects
-      .filter((p) => p.status === s)
-      .sort(
-        (a, b) => Number(b.priority === "high") - Number(a.priority === "high"),
-      ),
-  )[0];
+  const first = STATUS_ORDER.flatMap(projectsIn)[0];
   workspaceUI.selectedProject =
     first?.id || (unassigned().length ? UNASSIGNED : "");
 }
@@ -355,16 +334,6 @@ export function buildCEOReport(start: string, end: string, projectId = "") {
       ongoing = ts.filter(
         (t) => !t.date && (t.status === "progress" || t.status === "waiting"),
       ),
-      // Progress notes written in the report period, per task.
-      progress = ts
-        .map((t) => ({
-          t,
-          notes: (t.updates || []).filter((u) => {
-            const day = localDate(new Date(u.at));
-            return u.text.trim() && day >= start && day <= end;
-          }),
-        }))
-        .filter((x) => x.notes.length),
       waiting = projectFollowups(p.id).filter((f) => f.status === "open"),
       resolved = projectFollowups(p.id).filter(
         (f) =>
@@ -385,20 +354,6 @@ export function buildCEOReport(start: string, end: string, projectId = "") {
               `- ${t.title}${t.completedAt ? "" : " (อ้างอิงวันที่ในตาราง; ไม่มีวันที่ทำเสร็จเดิม)"}`,
           )
         : ["- ยังไม่มีงานที่บันทึกว่าเสร็จในช่วงนี้"]),
-    );
-    lines.push(
-      "ความคืบหน้าในช่วงรายงาน:",
-      ...(progress.length
-        ? progress.flatMap(({ t, notes }) => [
-            `- ${t.title} (${TASK_STATUS[t.status]})`,
-            ...notes
-              .slice(-3)
-              .map(
-                (u) =>
-                  `  · ${localDate(new Date(u.at))}: ${u.text.replace(/\s+/g, " ")}`,
-              ),
-          ])
-        : ["- ยังไม่มีบันทึกความคืบหน้าในช่วงนี้"]),
     );
     lines.push(
       `ผลลัพธ์ (${p.measure || "ยังไม่ระบุตัวชี้วัด"}): ก่อนปรับ ${p.baseline || "ยังไม่ระบุ"} → เป้าหมาย ${p.target || "ยังไม่ระบุ"} → ผลจริงล่าสุด ${p.actual || "ยังไม่วัดผล"}`,

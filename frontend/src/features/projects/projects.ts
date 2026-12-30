@@ -1,20 +1,18 @@
 import {
   workspace,
-  workspaceUI,
   save,
   emptyProject,
   projectTasks,
   projectFollowups,
-  projectName,
 } from "../../state/workspace";
 import { $, fillForm, formValues, eventElement } from "../../utils/dom";
 import { localDate, addDays, monday, validISODate } from "../../utils/date";
 
-import { validProject, validFollowup } from "../../utils/validation";
+import { validProject, validFollowup, validTask } from "../../utils/validation";
+import type { Project, Task } from "../../types/workspace";
 import { toast } from "../../components/toast";
 
 import { render } from "../planner/planner-view";
-import { openEditor } from "../planner/planner";
 import {
   renderPortfolio,
   setProjectOptions,
@@ -22,18 +20,134 @@ import {
   selectProject,
   buildCEOReport,
 } from "./projects-view";
+import { drafts, showAll, withNote } from "./project-log";
 let editingProject: string | null = null,
   editingFollowup: string | null = null;
+/** Fields kept behind "รายละเอียดเพิ่มเติม" until the project has them. */
+const EXTRA_FIELDS = [
+  "goal",
+  "sponsor",
+  "owner",
+  "milestone",
+  "milestoneDate",
+  "measure",
+  "baseline",
+  "target",
+  "actual",
+  "evidence",
+  "notes",
+] as const;
 function openProject(id?: string) {
   const p = workspace.projects.find((p) => p.id === id);
-  editingProject = p?.id || null;
+  if (!p) return;
+  editingProject = p.id;
   $("#projectForm").reset();
   $("#projectMessage").textContent = "";
-  $("#projectDialogTitle").textContent = p ? "แก้ไขโปรเจกต์" : "เปิดโปรเจกต์";
-  $("#deleteProject").hidden = !p;
-  const values = p || emptyProject();
-  fillForm($("#projectForm"), values);
+  fillForm($("#projectForm"), p);
+  $("#projectMore").open =
+    p.priority !== "normal" || EXTRA_FIELDS.some((key) => p[key]);
   $("#projectDialog").showModal();
+}
+const nameTaken = (name: string, except = ""): boolean =>
+  workspace.projects.some(
+    (p) => p.id !== except && p.name.toLowerCase() === name.toLowerCase(),
+  );
+/** Stores the changed project; nothing changes when it cannot be saved. */
+function storeProject(item: Project): boolean {
+  const { projects, tasks } = workspace;
+  workspace.projects = projects.map((p) => (p.id === item.id ? item : p));
+  workspace.tasks = tasks.map((t) =>
+    t.projectId === item.id ? { ...t, project: item.name } : t,
+  );
+  if (save()) return true;
+  Object.assign(workspace, { projects, tasks });
+  return false;
+}
+const findProject = (id = ""): Project | undefined =>
+  workspace.projects.find((p) => p.id === id);
+/** The project this note was written on. */
+const projectOfNote = (id = ""): Project | undefined =>
+  workspace.projects.find((p) => p.updates?.some((u) => u.id === id));
+const NOTE_TOO_LONG = "โน้ตยาวเกินไป (ไม่เกิน 10,000 ตัวอักษร)";
+function addNote(form: HTMLFormElement) {
+  const p = findProject(form.dataset.noteAdd);
+  if (!p) return;
+  const key = "note:" + p.id,
+    message = form.querySelector(".error")!,
+    text = form.querySelector("textarea")!.value;
+  if (!text.trim()) {
+    message.textContent = "พิมพ์ข้อความก่อนบันทึก";
+    form.querySelector("textarea")!.focus();
+    return;
+  }
+  const item = withNote(p, text);
+  if (!validProject(item)) {
+    message.textContent = NOTE_TOO_LONG;
+    return;
+  }
+  if (!storeProject(item)) return;
+  drafts.delete(key);
+  // The box is redrawn empty from the draft.
+  render();
+  $("#projectNote").focus();
+}
+function editNote(form: HTMLFormElement) {
+  const id = form.dataset.noteEdit || "",
+    p = projectOfNote(id);
+  if (!p) return;
+  const message = form.querySelector(".error")!,
+    text = form.querySelector("textarea")!.value.trim();
+  if (!text) {
+    message.textContent = "โน้ตว่างไม่ได้ ถ้าไม่ต้องการแล้วให้กด ลบ";
+    return;
+  }
+  const item = {
+    ...p,
+    updates: p.updates!.map((u) => (u.id === id ? { ...u, text } : u)),
+  };
+  if (!validProject(item)) {
+    message.textContent = NOTE_TOO_LONG;
+    return;
+  }
+  if (!storeProject(item)) return;
+  drafts.delete("edit:" + id);
+  render();
+}
+function deleteNote(id: string) {
+  const p = projectOfNote(id);
+  if (!p || !confirm("ลบโน้ตนี้หรือไม่?")) return;
+  if (storeProject({ ...p, updates: p.updates!.filter((u) => u.id !== id) }))
+    render();
+}
+function addTodo(form: HTMLFormElement) {
+  const p = findProject(form.dataset.todoAdd),
+    title = form.querySelector("input")!.value.trim();
+  if (!p || !title) return;
+  const item: Task = {
+    id: crypto.randomUUID(),
+    title,
+    category: "other",
+    date: "",
+    start: "",
+    end: "",
+    project: p.name,
+    projectId: p.id,
+    status: "todo",
+    priority: "normal",
+    notes: "",
+    dueDate: "",
+    completedAt: "",
+    sample: false,
+  };
+  if (!validTask(item)) return;
+  const old = workspace.tasks;
+  workspace.tasks = [...old, item];
+  if (!save()) {
+    workspace.tasks = old;
+    return;
+  }
+  drafts.delete("todo:" + p.id);
+  render();
 }
 function openFollowup(id?: string | null, projectId?: string) {
   if (!workspace.projects.length) {
@@ -63,7 +177,33 @@ export function initializeProjects(): void {
   document
     .querySelectorAll<HTMLElement>("[data-page]")
     .forEach((b) => (b.onclick = () => showPage(b.dataset.page)));
-  $("#newProject").onclick = () => openProject();
+  $("#newProject").onclick = () => $("#newProjectName").focus();
+  $("#newProjectName").oninput = () =>
+    ($("#quickProjectMessage").textContent = "");
+  $("#quickProject").onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("#newProjectName").value.trim(),
+      message = $("#quickProjectMessage");
+    if (!name || nameTaken(name)) {
+      message.textContent = name
+        ? "ชื่อโปรเจกต์นี้มีอยู่แล้ว กรุณาใช้ชื่อที่แตกต่าง"
+        : "พิมพ์ชื่อโปรเจกต์ก่อน";
+      return;
+    }
+    const item: Project = { ...emptyProject(name), status: "active" },
+      old = workspace.projects;
+    if (!validProject(item)) return;
+    workspace.projects = [...old, item];
+    if (!save()) {
+      workspace.projects = old;
+      return;
+    }
+    $("#newProjectName").value = "";
+    $("#projectSearch").value = "";
+    render();
+    selectProject(item.id);
+    document.querySelector<HTMLInputElement>("[data-todo-add] input")?.focus();
+  };
   $("#newFollowup").onclick = () => openFollowup();
   for (const id of [
     "projectSearch",
@@ -73,38 +213,21 @@ export function initializeProjects(): void {
     $("#" + id).addEventListener("input", renderPortfolio);
   $("#projectForm").onsubmit = (e) => {
     e.preventDefault();
+    const old = findProject(editingProject || "");
+    if (!old) return;
     const data = formValues($("#projectForm"));
     data.name = data.name.trim();
-    const item = { ...data, id: editingProject || crypto.randomUUID() };
+    const item = { ...old, ...data };
     if (!validProject(item)) {
       $("#projectMessage").textContent = "ตรวจชื่อและรายละเอียดโปรเจกต์ให้ครบ";
       return;
     }
-    if (
-      workspace.projects.some(
-        (p) =>
-          p.id !== editingProject &&
-          p.name.toLowerCase() === data.name.toLowerCase(),
-      )
-    ) {
+    if (nameTaken(item.name, item.id)) {
       $("#projectMessage").textContent =
         "ชื่อโปรเจกต์นี้มีอยู่แล้ว กรุณาใช้ชื่อที่แตกต่าง";
       return;
     }
-    const previous = workspace.projects,
-      oldTasks = workspace.tasks;
-    workspace.projects = editingProject
-      ? workspace.projects.map((p) => (p.id === editingProject ? item : p))
-      : [...workspace.projects, item];
-    workspace.tasks = workspace.tasks.map((t) =>
-      t.projectId === item.id ? { ...t, project: item.name } : t,
-    );
-    if (!save()) {
-      workspace.projects = previous;
-      workspace.tasks = oldTasks;
-      return;
-    }
-    workspaceUI.selectedProject = item.id;
+    if (!storeProject(item)) return;
     render();
     $("#projectDialog").close();
     toast("บันทึกโปรเจกต์แล้ว");
@@ -148,10 +271,11 @@ export function initializeProjects(): void {
   };
   $("#deleteProject").onclick = () => {
     const linked = projectTasks(editingProject).length,
-      fs = projectFollowups(editingProject).length;
+      fs = projectFollowups(editingProject).length,
+      notes = findProject(editingProject || "")?.updates?.length || 0;
     if (
       !confirm(
-        `ลบโปรเจกต์นี้และเรื่องติดตาม ${fs} รายการ? งาน ${linked} รายการจะยังอยู่ในตาราง โดยล้างการผูกโปรเจกต์`,
+        `ลบโปรเจกต์นี้ โน้ต ${notes} รายการ และเรื่องติดตาม ${fs} รายการ? งาน ${linked} รายการจะยังอยู่ในตาราง โดยล้างการผูกโปรเจกต์`,
       )
     )
       return;
@@ -200,22 +324,70 @@ export function initializeProjects(): void {
       detail = target.closest<HTMLElement>("[data-project-detail]"),
       edit = target.closest<HTMLElement>("[data-project-edit]"),
       follow = target.closest<HTMLElement>("[data-followup-edit]"),
-      add = target.closest<HTMLElement>("[data-add-task]"),
+      noteOpen = target.closest<HTMLElement>("[data-note-open]"),
+      noteCancel = target.closest<HTMLElement>("[data-note-cancel]"),
+      noteDelete = target.closest<HTMLElement>("[data-note-delete]"),
+      more = target.closest<HTMLElement>("[data-show-all]"),
       addFollow = target.closest<HTMLElement>("[data-add-followup]");
     if (detail) selectProject(detail.dataset.projectDetail || "");
     if (target.closest("[data-project-back]"))
       $("#projectsPage").classList.remove("show-detail");
-    if (target.closest("[data-project-new]")) openProject();
+    if (target.closest("[data-project-new]")) $("#newProjectName").focus();
     if (edit) openProject(edit.dataset.projectEdit);
     if (follow) openFollowup(follow.dataset.followupEdit);
-    if (add)
-      openEditor(null, { project: projectName(add.dataset.addTask), date: "" });
+    if (noteOpen) {
+      const id = noteOpen.dataset.noteOpen || "",
+        note = projectOfNote(id)?.updates?.find((u) => u.id === id);
+      if (!note) return;
+      drafts.set("edit:" + id, note.text);
+      renderPortfolio();
+      const box = document.querySelector<HTMLTextAreaElement>(
+        `[data-note-edit="${id}"] textarea`,
+      );
+      box?.focus();
+      box?.setSelectionRange(box.value.length, box.value.length);
+    }
+    if (noteCancel) {
+      drafts.delete("edit:" + noteCancel.dataset.noteCancel);
+      renderPortfolio();
+    }
+    if (noteDelete) deleteNote(noteDelete.dataset.noteDelete || "");
+    if (more) {
+      showAll(more.dataset.showAll || "");
+      renderPortfolio();
+    }
     if (addFollow) openFollowup(null, addFollow.dataset.addFollowup);
     const report = target.closest<HTMLElement>("[data-report-project]");
     if (report) {
       $("#reportProject").value = report.dataset.reportProject || "";
       showPage("report");
       $("#generateReport").click();
+    }
+  });
+  const detailPane = $("#projectDetail");
+  detailPane.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const form = e.target as HTMLFormElement;
+    if (form.dataset.noteAdd) addNote(form);
+    if (form.dataset.noteEdit) editNote(form);
+    if (form.dataset.todoAdd) addTodo(form);
+  });
+  detailPane.addEventListener("input", (e) => {
+    const box = e.target as HTMLInputElement | HTMLTextAreaElement;
+    if (!box.dataset.keep) return;
+    drafts.set(box.dataset.keep, box.value);
+    const message = box.form?.querySelector(".error");
+    if (message) message.textContent = "";
+  });
+  detailPane.addEventListener("keydown", (e) => {
+    const box = e.target;
+    if (
+      e.key === "Enter" &&
+      (e.ctrlKey || e.metaKey) &&
+      box instanceof HTMLTextAreaElement
+    ) {
+      e.preventDefault();
+      box.form?.requestSubmit();
     }
   });
   $("#reportStart").value = localDate(monday(new Date()));

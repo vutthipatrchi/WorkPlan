@@ -366,14 +366,8 @@
   font-size: 14px;
   color: var(--ink);
 }
-.task-note > span {
-  color: var(--muted);
-}
 .mark.is-waiting {
   border-style: dashed;
-}
-.segments .waiting {
-  background: var(--edge);
 }
 
 /* Task editor: progress first, details folded away. */

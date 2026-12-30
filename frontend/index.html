@@ -132,7 +132,7 @@
         <div class="split-list">
           <div class="split-head">
             <h1>โปรเจกต์</h1>
-            <button id="newProject">เปิดโปรเจกต์</button>
+            <button id="newProject">เพิ่มโปรเจกต์</button>
           </div>
           <input
             id="projectSearch"
@@ -141,6 +141,17 @@
             aria-label="ค้นหาโปรเจกต์"
           />
           <div id="projectCards"></div>
+          <form id="quickProject">
+            <label
+              >โปรเจกต์ใหม่<input
+                id="newProjectName"
+                type="text"
+                maxlength="100"
+                autocomplete="off"
+                placeholder="พิมพ์ชื่อแล้วกด Enter"
+            /></label>
+            <p class="error" id="quickProjectMessage" role="status"></p>
+          </form>
         </div>
         <div class="split-detail" id="projectDetail"></div>
       </section>
@@ -210,8 +221,8 @@
             ><label>โปรเจกต์<select id="reportProject"></select></label
             ><button class="primary" id="generateReport">สร้างร่างสรุป</button>
             <p>
-              ดึงงานที่เสร็จ ความคืบหน้าที่จดไว้ แผน 7 วันถัดไป เรื่องที่ยังรอ
-              และผลลัพธ์ที่คุณกรอก ไม่มีการส่งข้อความอัตโนมัติ
+              ดึงงานที่เสร็จ แผน 7 วันถัดไป เรื่องที่ยังรอ และผลลัพธ์ที่คุณกรอก
+              ไม่รวมโน้ต ไม่มีการส่งข้อความอัตโนมัติ
             </p>
           </div>
           <div class="report-draft">
@@ -497,7 +508,7 @@
     <datalist id="projectOptions"></datalist>
     <dialog id="projectDialog" class="wide-dialog">
       <div class="modalhead">
-        <h2 id="projectDialogTitle">เปิดโปรเจกต์</h2>
+        <h2>แก้ไขโปรเจกต์</h2>
         <button class="close" data-close="projectDialog" aria-label="ปิด">
           ×
         </button>
@@ -516,88 +527,90 @@
             placeholder="CEO มอบหมายอะไร และปัญหาปัจจุบันคืออะไร"
           ></textarea></label
         ><label
-          >เป้าหมาย / ขอบเขต<textarea
-            name="goal"
-            maxlength="3000"
-            placeholder="ผลลัพธ์ที่ต้องการ และสิ่งที่จะทำในโปรเจกต์นี้"
-          ></textarea>
-        </label>
-        <div class="twocol">
+          >สถานะ<select name="status">
+            <option value="intake">รอทำโจทย์ให้ชัด</option>
+            <option value="active">กำลังดำเนินการ</option>
+            <option value="blocked">ติดขัด</option>
+            <option value="done">เสร็จแล้ว</option>
+            <option value="paused">พักไว้</option>
+          </select></label
+        >
+        <details id="projectMore">
+          <summary>รายละเอียดเพิ่มเติม (ไม่บังคับ)</summary>
           <label
-            >ผู้มอบหมาย / Sponsor<input
-              name="sponsor"
-              maxlength="200"
-              placeholder="เช่น CEO" /></label
-          ><label
-            >ผู้รับผิดชอบหลัก<input
-              name="owner"
-              maxlength="200"
-              placeholder="ชื่อผู้ดูแลโปรเจกต์"
-          /></label>
-        </div>
-        <div class="twocol">
+            >เป้าหมาย / ขอบเขต<textarea
+              name="goal"
+              maxlength="3000"
+              placeholder="ผลลัพธ์ที่ต้องการ และสิ่งที่จะทำในโปรเจกต์นี้"
+            ></textarea>
+          </label>
+          <div class="twocol">
+            <label
+              >ผู้มอบหมาย / Sponsor<input
+                name="sponsor"
+                maxlength="200"
+                placeholder="เช่น CEO" /></label
+            ><label
+              >ผู้รับผิดชอบหลัก<input
+                name="owner"
+                maxlength="200"
+                placeholder="ชื่อผู้ดูแลโปรเจกต์"
+            /></label>
+          </div>
           <label
-            >สถานะ<select name="status">
-              <option value="intake">รอทำโจทย์ให้ชัด</option>
-              <option value="active">กำลังดำเนินการ</option>
-              <option value="blocked">ติดขัด</option>
-              <option value="done">เสร็จแล้ว</option>
-              <option value="paused">พักไว้</option>
-            </select></label
-          ><label
             >ความสำคัญ<select name="priority">
               <option value="normal">ปกติ</option>
               <option value="high">สูง</option>
               <option value="low">ต่ำ</option>
             </select></label
           >
-        </div>
-        <div class="twocol">
+          <div class="twocol">
+            <label
+              >Milestone ถัดไป<input
+                name="milestone"
+                maxlength="300"
+                placeholder="เช่น ยืนยันกระบวนการใหม่" /></label
+            ><label
+              >วันที่ Milestone<input name="milestoneDate" type="date"
+            /></label>
+          </div>
+          <div class="form-section">ผลลัพธ์ทางธุรกิจ</div>
           <label
-            >Milestone ถัดไป<input
-              name="milestone"
+            >ตัวชี้วัดและหน่วย<input
+              name="measure"
               maxlength="300"
-              placeholder="เช่น ยืนยันกระบวนการใหม่" /></label
-          ><label
-            >วันที่ Milestone<input name="milestoneDate" type="date"
+              placeholder="เช่น ระยะเวลาอนุมัติ (วัน)"
           /></label>
-        </div>
-        <div class="form-section">ผลลัพธ์ทางธุรกิจ</div>
-        <label
-          >ตัวชี้วัดและหน่วย<input
-            name="measure"
-            maxlength="300"
-            placeholder="เช่น ระยะเวลาอนุมัติ (วัน)"
-        /></label>
-        <div class="threecol">
+          <div class="threecol">
+            <label
+              >ค่าปัจจุบันก่อนปรับ<input
+                name="baseline"
+                maxlength="200"
+                placeholder="เช่น 5 วัน" /></label
+            ><label
+              >เป้าหมาย<input
+                name="target"
+                maxlength="200"
+                placeholder="เช่น 2 วัน" /></label
+            ><label
+              >ผลจริงล่าสุด<input
+                name="actual"
+                maxlength="200"
+                placeholder="ยังไม่วัดผล"
+            /></label>
+          </div>
           <label
-            >ค่าปัจจุบันก่อนปรับ<input
-              name="baseline"
-              maxlength="200"
-              placeholder="เช่น 5 วัน" /></label
+            >แหล่งข้อมูล / วิธีวัด<input
+              name="evidence"
+              maxlength="1000"
+              placeholder="เช่น ค่าเฉลี่ยจากคำขอจัดซื้อเดือนตุลาคม" /></label
           ><label
-            >เป้าหมาย<input
-              name="target"
-              maxlength="200"
-              placeholder="เช่น 2 วัน" /></label
-          ><label
-            >ผลจริงล่าสุด<input
-              name="actual"
-              maxlength="200"
-              placeholder="ยังไม่วัดผล"
-          /></label>
-        </div>
-        <label
-          >แหล่งข้อมูล / วิธีวัด<input
-            name="evidence"
-            maxlength="1000"
-            placeholder="เช่น ค่าเฉลี่ยจากคำขอจัดซื้อเดือนตุลาคม" /></label
-        ><label
-          >ข้อสรุป / เรื่องที่ต้องถาม / บันทึก<textarea
-            name="notes"
-            maxlength="5000"
-          ></textarea>
-        </label>
+            >ข้อสรุป / เรื่องที่ต้องถาม / บันทึก<textarea
+              name="notes"
+              maxlength="5000"
+            ></textarea>
+          </label>
+        </details>
         <p class="error" id="projectMessage" role="status"></p>
         <div class="actions">
           <button type="button" class="danger" id="deleteProject">

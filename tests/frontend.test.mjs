@@ -438,11 +438,19 @@ try {
         new window.Event("submit", { bubbles: true, cancelable: true }),
       );
   const data = () => JSON.parse(window.localStorage.getItem("ba-dayplan-v1"));
-  document.getElementById("newProject").click();
   const projectForm = document.getElementById("projectForm");
-  projectForm.elements.namedItem("name").value = "Module integration project";
-  submit(window, "projectForm");
+  // A project starts from its name alone.
+  submit(window, "quickProject");
+  assert.equal(data().projects.length, 0, "A project needs a name");
+  document.getElementById("newProjectName").value =
+    "Module integration project";
+  submit(window, "quickProject");
   assert.equal(data().projects.length, 1);
+  assert.equal(data().projects[0].status, "active");
+  document.getElementById("newProjectName").value =
+    "module integration PROJECT";
+  submit(window, "quickProject");
+  assert.equal(data().projects.length, 1, "Project names are unique");
   const projectId = data().projects[0].id;
   const taskId = data().tasks.find(
     (t) => t.title === "TypeScript migration smoke test",
@@ -503,26 +511,126 @@ try {
   );
   document.getElementById("editor").close();
   const loggedRow = document
-    .querySelector('[data-edit="' + logged().id + '"]')
+    .querySelector('#content [data-edit="' + logged().id + '"]')
     .closest(".task-row");
   assert.match(loggedRow.textContent, /รอคนอื่น/);
   assert.match(loggedRow.textContent, /Sent questions to the team/);
-  // Project page: work grouped by status, newest notes, and the CEO draft.
+  // Project page: what is left to do, what was finished, notes, and the CEO
+  // draft.
   document.querySelector('[data-project-detail="' + projectId + '"]').click();
   const detail = document.getElementById("projectDetail");
   assert.match(
-    detail.querySelector(".task-group.waiting").textContent,
-    /Progress log task/,
+    detail.querySelector(".todo-row").textContent,
+    /Progress log task[\s\S]*รอคนอื่น/,
   );
   assert.match(
-    detail.querySelector(".activity").textContent,
-    /Sent questions to the team/,
+    detail.querySelector(".note-row").textContent,
+    /Progress log task[\s\S]*Sent questions to the team/,
+    "Notes written in a task are listed with its name",
   );
+  // Notes on the project itself.
+  const project = () => data().projects.find((p) => p.id === projectId);
+  const send = (selector) =>
+    detail
+      .querySelector(selector)
+      .dispatchEvent(
+        new window.Event("submit", { bubbles: true, cancelable: true }),
+      );
+  const type = (selector, value) => {
+    const box = detail.querySelector(selector);
+    box.value = value;
+    box.dispatchEvent(new window.Event("input", { bubbles: true }));
+  };
+  send("[data-note-add]");
+  assert.equal(project().updates, undefined, "Empty note is not saved");
+  type("#projectNote", "x".repeat(10001));
+  send("[data-note-add]");
+  assert.equal(project().updates, undefined, "Overlong note is not saved");
+  assert.equal(detail.querySelector("#projectNote").value.length, 10001);
+  type("#projectNote", "Half <b>written</b>");
+  type("[data-todo-add] input", "Draft the TOR");
+  send("[data-todo-add]");
+  const todo = data().tasks.find((t) => t.title === "Draft the TOR");
+  assert.equal(todo.projectId, projectId);
+  assert.equal(todo.date, "");
+  assert.equal(detail.querySelector("[data-todo-add] input").value, "");
+  assert.equal(
+    detail.querySelector("#projectNote").value,
+    "Half <b>written</b>",
+    "Adding a to-do keeps the note being typed",
+  );
+  send("[data-note-add]");
+  assert.equal(project().updates.length, 1);
+  assert.equal(detail.querySelector("#projectNote").value, "");
+  assert.equal(
+    detail.querySelector(".note-text").textContent,
+    "Half <b>written</b>",
+    "Notes are shown as text, newest first",
+  );
+  assert.doesNotMatch(
+    detail.querySelector(".project-notes").textContent,
+    /วันนี้|\d\d:\d\d/,
+    "Notes carry no date or time",
+  );
+  detail.querySelector("[data-note-open]").click();
+  type("[data-note-edit] textarea", "Met the CFO");
+  send("[data-note-edit]");
+  assert.equal(project().updates.length, 1);
+  assert.equal(project().updates[0].text, "Met the CFO");
+  detail.querySelector('[data-check="' + todo.id + '"]').click();
+  assert.match(
+    detail.querySelector(".todo-done .todo-row").textContent,
+    /Draft the TOR[\s\S]*วันนี้ \d\d:\d\d/,
+    "A finished to-do shows when it was ticked",
+  );
+  assert.match(
+    document.querySelector('[data-project-detail="' + projectId + '"]')
+      .textContent,
+    /✓ Draft the TOR[\s\S]*เสร็จล่าสุด วันนี้/,
+  );
+  detail.querySelector('[data-check="' + todo.id + '"]').click();
+  assert.match(
+    detail.querySelector(".todo-open").textContent,
+    /Draft the TOR/,
+    "Unticking puts it back",
+  );
+  assert.doesNotMatch(
+    detail.querySelector(".todo-done").textContent,
+    /Draft the TOR/,
+  );
+  // Editing the project keeps its notes.
+  detail.querySelector("[data-project-edit]").click();
+  assert.equal(document.getElementById("projectMore").open, false);
+  projectForm.elements.namedItem("status").value = "blocked";
+  submit(window, "projectForm");
+  assert.equal(project().status, "blocked");
+  assert.deepEqual(
+    project().updates.map((u) => u.text),
+    ["Met the CFO"],
+  );
+  type("#projectNote", "Delete me");
+  send("[data-note-add]");
+  detail.querySelector("[data-note-delete]").click();
+  assert.deepEqual(
+    project().updates.map((u) => u.text),
+    ["Met the CFO"],
+  );
+  const withNotes = await open(window.localStorage.getItem("ba-dayplan-v1"));
+  assert.match(
+    withNotes.document.querySelector(".project-notes").textContent,
+    /Met the CFO/,
+    "Project notes survive a reload",
+  );
+  withNotes.close();
+  // Restore the task list the rest of this test counts on.
+  detail.querySelector('[data-edit="' + todo.id + '"]').click();
+  document.getElementById("delete").click();
   detail.querySelector("[data-report-project]").click();
   assert.equal(document.getElementById("reportPage").hidden, false);
-  assert.match(
+  assert.doesNotMatch(
     document.getElementById("reportText").value,
-    /ความคืบหน้าในช่วงรายงาน:[\s\S]*Progress log task \(รอคนอื่น\)[\s\S]*Sent questions to the team/,
+    /Met the CFO|Sent questions/,
+    "Notes have no date, so they stay out of a report on a period",
   );
   assert.match(
     document.getElementById("reportText").value,
@@ -598,6 +706,8 @@ try {
   );
   assert(request.context.projects.length > 0);
   assert(!JSON.stringify(request.context).includes("emailSource"));
+  assert.match(request.context.projects[0].progress, /Met the CFO/);
+  assert.equal(request.context.projects[0].updates, undefined);
   assert.equal(
     data().tasks.length,
     4,
@@ -611,6 +721,7 @@ try {
   document.getElementById("export").click();
   const backup = await downloads.at(-1).text();
   assert.equal(JSON.parse(backup).tasks.length, 5);
+  assert.equal(JSON.parse(backup).projects[0].updates.length, 1);
   const beforeInvalid = window.localStorage.getItem("ba-dayplan-v1");
   const fileInput = document.getElementById("file");
   Object.defineProperty(fileInput, "files", {
@@ -636,7 +747,7 @@ try {
     5,
   );
   console.log(
-    "PASS: project creation/rename, task linking/completion, progress log/untimed tasks/waiting status/project activity/CEO progress, followups/report, email drafts, AI proposal review/privacy, export/import validation and persistence.",
+    "PASS: project creation/rename, task linking/completion, progress log/untimed tasks/waiting status/project notes/quick to-dos/finish times, followups/report, email drafts, AI proposal review/privacy, export/import validation and persistence.",
   );
 
   const worker = await (await fetch(app.origin + "/sw.js")).text();

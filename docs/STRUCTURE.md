@@ -14,11 +14,12 @@ frontend/
     │   ├── planner/
     │   │   ├── planner.ts         ฟอร์ม เหตุการณ์ และนำเข้า–ส่งออก
     │   │   ├── planner-view.ts    แสดงตารางและรายการงาน
-    │   │   ├── task-row.ts        แถวงานที่ใช้ร่วมกันในตารางและโปรเจกต์
+    │   │   ├── task-row.ts        แถวงานในตาราง
     │   │   └── planner.css
     │   ├── projects/
     │   │   ├── projects.ts        โปรเจกต์และเรื่องติดตาม
     │   │   ├── projects-view.ts   รายชื่อ รายละเอียด เรื่องที่รอ และรายงาน
+    │   │   ├── project-log.ts     โน้ตของโปรเจกต์และเวลาที่งานเสร็จ
     │   │   └── projects.css
     │   ├── assistant/
     │   │   ├── assistant.ts       แชตและตรวจร่างงานจาก AI

@@ -8,13 +8,16 @@ export interface EmailSource {
   url: string;
 }
 export type TaskStatus = "todo" | "progress" | "waiting" | "done";
+export type ProjectStatus = "intake" | "active" | "blocked" | "done" | "paused";
 /** One progress note. A status change made with the note is kept with it. */
-export interface TaskUpdate {
+export interface Update<Status> {
   id: string;
   at: string;
   text: string;
-  status?: TaskStatus;
+  status?: Status;
 }
+export type TaskUpdate = Update<TaskStatus>;
+export type ProjectUpdate = Update<ProjectStatus>;
 export interface Task {
   id: string;
   title: string;
@@ -41,7 +44,7 @@ export interface Project {
   goal: string;
   sponsor: string;
   owner: string;
-  status: "intake" | "active" | "blocked" | "done" | "paused";
+  status: ProjectStatus;
   priority: Priority;
   milestone: string;
   milestoneDate: string;
@@ -51,6 +54,9 @@ export interface Project {
   actual: string;
   evidence: string;
   notes: string;
+  /** Notes written on the project itself. Entries with only a status are from an
+      earlier version and are no longer shown. */
+  updates?: ProjectUpdate[];
 }
 export interface Followup {
   id: string;

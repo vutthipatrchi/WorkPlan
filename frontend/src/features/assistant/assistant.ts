@@ -2,6 +2,7 @@ import { workspace } from "../../state/workspace";
 import { $, esc, eventElement, errorMessage } from "../../utils/dom";
 import { localDate } from "../../utils/date";
 import { CATS } from "../../types/constants";
+import { notesText } from "../planner/progress";
 import type { ChatMessage, TaskDraft } from "../../types/workspace";
 import {
   getAssistantStatus,
@@ -32,7 +33,13 @@ export function initializeAssistant(): void {
         .slice(0, 30),
       ids = new Set(chosen.map((p) => p.id));
     return {
-      projects: chosen,
+      projects: chosen.map((p) => {
+        const { updates, ...fields } = p;
+        return {
+          ...fields,
+          progress: notesText(updates),
+        };
+      }),
       tasks: workspace.tasks
         .filter((t) => !t.sample && ids.has(t.projectId || ""))
         .sort(
@@ -44,11 +51,7 @@ export function initializeAssistant(): void {
         // The assistant reads the last few progress notes as one text field.
         .map(({ emailSource, updates, ...t }) => ({
           ...t,
-          progress: (updates || [])
-            .filter((u) => u.text.trim())
-            .slice(-5)
-            .map((u) => localDate(new Date(u.at)) + ": " + u.text)
-            .join("\n"),
+          progress: notesText(updates),
         })),
       followups: workspace.followups
         .filter((f) => ids.has(f.projectId))
